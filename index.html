@@ -467,45 +467,68 @@
         </div>
     </main>
 
-    <!-- SIMPLE 2-STEP FIRST-TIME SETUP MODAL -->
+    <!-- TWO-STAGE FIRST-TIME SETUP MODAL -->
     <div id="onboarding-modal" class="fixed inset-0 bg-[#0b0c10]/95 backdrop-blur-md hidden z-50 flex items-center justify-center p-4">
         <div class="uis-card rounded-2xl p-5 w-full max-w-sm shadow-2xl space-y-4 border border-[#2a324d]" onclick="event.stopPropagation()">
-            <div class="flex items-center justify-center gap-2.5 pt-1">
-                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-600 to-blue-700 flex items-center justify-center text-base shadow">🌿</div>
-                <h2 class="text-sm font-black uppercase tracking-[0.18em] text-white">Quick Setup</h2>
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-base">🌿</span>
+                    <span class="text-xs font-black uppercase tracking-[0.16em] text-white">Trichome Tracker</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="onboarding-step-pill" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30">Step 1 of 2</span>
+                    <button type="button" id="btn-close-onboarding-guide" onclick="document.getElementById('onboarding-modal').classList.add('hidden')" class="hidden text-slate-400 hover:text-white text-xs px-1">✕</button>
+                </div>
             </div>
 
-            <!-- STEP 1 -->
-            <div id="onboarding-step1-box" class="bg-[#090a0f] border border-blue-500/50 rounded-xl p-3.5 space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-black uppercase tracking-wider text-white">Step 1 • Install App</span>
-                    <span id="onboarding-install-badge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">Do this first</span>
-                </div>
+            <!-- STAGE 1: SHOWN ONLY IN BROWSER TAB -->
+            <div id="onboarding-stage-install" class="space-y-3.5">
+                <h2 class="text-base font-black text-white">Install App First</h2>
 
-                <div id="onboarding-browser-warning" class="space-y-2">
-                    <button type="button" id="btn-onboarding-install" onclick="triggerPwaInstall()" class="hidden w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider py-3 rounded-xl transition shadow-lg shadow-emerald-900/25">
-                        📲 Install to Home Screen
-                    </button>
-                    <div class="text-[11px] text-slate-400 space-y-1">
-                        <div><strong class="text-slate-200">Android:</strong> Tap <strong class="text-white">⋮</strong> → <strong class="text-white">Install app</strong></div>
-                        <div><strong class="text-slate-200">iPhone:</strong> Tap <strong class="text-white">□↑</strong> → <strong class="text-white">Add to Home Screen</strong></div>
+                <button type="button" id="btn-onboarding-install" onclick="triggerPwaInstall()" class="hidden w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider py-3.5 rounded-xl transition shadow-lg shadow-emerald-900/30">
+                    📲 1. Install App
+                </button>
+
+                <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-3.5 space-y-2.5 text-xs text-slate-300">
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-5 h-5 rounded-full bg-blue-600 text-white font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">1</span>
+                        <div>
+                            <strong class="text-white">Add to Home Screen</strong>
+                            <div class="text-[11px] text-slate-400 mt-0.5">
+                                Android: <strong class="text-slate-200">⋮</strong> → <strong class="text-slate-200">Install app</strong><br>
+                                iPhone: <strong class="text-slate-200">□↑</strong> → <strong class="text-slate-200">Add to Home Screen</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-5 h-5 rounded-full bg-blue-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">2</span>
+                        <div><strong class="text-white">Close this browser tab</strong></div>
+                    </div>
+
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-5 h-5 rounded-full bg-blue-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">3</span>
+                        <div>Open <strong class="text-white">Trichome Tracker</strong> from your <strong class="text-white">Home Screen</strong></div>
                     </div>
                 </div>
 
-                <div id="onboarding-installed-ok" class="hidden text-xs text-emerald-400 font-bold">
-                    ✓ Installed on Home Screen
-                </div>
+                <button type="button" onclick="forceShowBackupStep()" class="w-full text-slate-500 hover:text-slate-300 text-[11px] font-medium pt-1 transition">
+                    Continue in browser instead →
+                </button>
             </div>
 
-            <!-- STEP 2 -->
-            <div id="onboarding-step2-box" class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-3.5 space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-black uppercase tracking-wider text-white">Step 2 • Local Backup</span>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-300">Required</span>
+            <!-- STAGE 2: SHOWN AFTER OPENING FROM HOME SCREEN -->
+            <div id="onboarding-stage-backup" class="hidden space-y-3.5">
+                <div class="space-y-1">
+                    <div id="onboarding-installed-badge" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
+                        <span>✓ App Installed</span>
+                    </div>
+                    <h2 class="text-base font-black text-white">Save Backup File</h2>
+                    <p class="text-xs text-slate-400">Download a starter <strong class="text-slate-200">.json</strong> file so your plants are never lost.</p>
                 </div>
 
-                <button type="button" onclick="completeOnboardingWithStarterBackup()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider py-3 px-4 rounded-xl transition shadow-lg shadow-blue-900/30">
-                    ⬇️ Create Backup (.json) & Start
+                <button type="button" onclick="completeOnboardingWithStarterBackup()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider py-3.5 px-4 rounded-xl transition shadow-lg shadow-blue-900/30">
+                    ⬇️ Download Backup (.json) & Start
                 </button>
 
                 <button type="button" onclick="triggerImportFromOnboarding()" class="w-full text-slate-400 hover:text-white text-[11px] font-semibold py-1 transition">
@@ -1105,6 +1128,7 @@
         let isChainedTagFlow = false;
         let labelLayout = localStorage.getItem('trichome_label_layout') || 'standard';
         let deferredInstallPrompt = null;
+        let forceOnboardingBackupStep = false;
 
         /* EDITING & COMPARISON STATE */
         let editingMetricIndex = null;
@@ -1118,7 +1142,7 @@
         let compareSourcePlantId = null;
         let compareSelection = [];
 
-        /* SIMPLE 2-STEP ONBOARDING & PWA INSTALL HELPERS */
+        /* TWO-STAGE ONBOARDING & PWA INSTALL HELPERS */
         function isRunningStandalone() {
             return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
                    (window.navigator && window.navigator.standalone === true);
@@ -1138,31 +1162,35 @@
             } catch (_) {}
         }
 
+        function forceShowBackupStep() {
+            forceOnboardingBackupStep = true;
+            updateOnboardingInstallUI();
+        }
+
         function updateOnboardingInstallUI() {
             const standalone = isRunningStandalone();
-            const badge = document.getElementById('onboarding-install-badge');
-            const browserWarning = document.getElementById('onboarding-browser-warning');
-            const installedOk = document.getElementById('onboarding-installed-ok');
+            const stepPill = document.getElementById('onboarding-step-pill');
+            const stageInstall = document.getElementById('onboarding-stage-install');
+            const stageBackup = document.getElementById('onboarding-stage-backup');
+            const installedBadge = document.getElementById('onboarding-installed-badge');
             const installBtn = document.getElementById('btn-onboarding-install');
-            const step1Box = document.getElementById('onboarding-step1-box');
-            const step2Box = document.getElementById('onboarding-step2-box');
+            const closeGuideBtn = document.getElementById('btn-close-onboarding-guide');
 
-            if (!badge || !browserWarning || !installedOk) return;
+            if (!stageInstall || !stageBackup) return;
 
-            if (standalone) {
-                badge.textContent = 'Done';
-                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300';
-                browserWarning.classList.add('hidden');
-                installedOk.classList.remove('hidden');
-                if (step1Box) step1Box.className = 'bg-[#090a0f] border border-[#1e2336] rounded-xl p-3.5 space-y-2.5';
-                if (step2Box) step2Box.className = 'bg-[#090a0f] border border-blue-500/50 rounded-xl p-3.5 space-y-2.5';
+            if (closeGuideBtn) {
+                closeGuideBtn.classList.toggle('hidden', !isOnboardingComplete());
+            }
+
+            if (standalone || forceOnboardingBackupStep) {
+                if (stepPill) stepPill.textContent = 'Step 2 of 2';
+                stageInstall.classList.add('hidden');
+                stageBackup.classList.remove('hidden');
+                if (installedBadge) installedBadge.classList.toggle('hidden', !standalone);
             } else {
-                badge.textContent = 'Do this first';
-                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300';
-                browserWarning.classList.remove('hidden');
-                installedOk.classList.add('hidden');
-                if (step1Box) step1Box.className = 'bg-[#090a0f] border border-blue-500/50 rounded-xl p-3.5 space-y-2.5';
-                if (step2Box) step2Box.className = 'bg-[#090a0f] border border-[#1e2336] rounded-xl p-3.5 space-y-2.5';
+                if (stepPill) stepPill.textContent = 'Step 1 of 2';
+                stageInstall.classList.remove('hidden');
+                stageBackup.classList.add('hidden');
                 if (installBtn) {
                     installBtn.classList.toggle('hidden', !deferredInstallPrompt);
                 }
@@ -1201,6 +1229,7 @@
             }
 
             if (!isOnboardingComplete()) {
+                forceOnboardingBackupStep = false;
                 updateOnboardingInstallUI();
                 modal.classList.remove('hidden');
             } else {
@@ -1210,6 +1239,7 @@
 
         function reopenOnboardingGuide() {
             closeSettingsModal();
+            forceOnboardingBackupStep = false;
             updateOnboardingInstallUI();
             document.getElementById('onboarding-modal').classList.remove('hidden');
         }
