@@ -467,6 +467,66 @@
         </div>
     </main>
 
+    <!-- MANDATORY FIRST-TIME ONBOARDING & SETUP MODAL -->
+    <div id="onboarding-modal" class="fixed inset-0 bg-[#0b0c10]/95 backdrop-blur-md hidden z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="uis-card rounded-2xl p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-5 border border-blue-500/30 my-auto" onclick="event.stopPropagation()">
+            <!-- Header -->
+            <div class="text-center space-y-1.5">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-600 to-blue-700 flex items-center justify-center shadow-lg shadow-emerald-900/30 border border-emerald-400/30 mx-auto text-2xl">
+                    🌿
+                </div>
+                <h2 class="text-base font-black uppercase tracking-[0.15em] text-white pt-1">Welcome to Trichome Tracker</h2>
+                <p class="text-xs text-slate-400">Complete these 2 quick steps before starting your first grow.</p>
+            </div>
+
+            <!-- STEP 1: INSTALL TO HOME SCREEN -->
+            <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-blue-400">Step 1 • Install App</span>
+                    <span id="onboarding-install-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30">Browser Mode</span>
+                </div>
+
+                <div id="onboarding-browser-warning" class="space-y-2.5 text-xs text-slate-300 leading-relaxed">
+                    <p class="text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-500/25 rounded-lg p-2.5">
+                        <strong>Important:</strong> Phones store data separately for browser tabs and Home Screen apps. Add this app to your Home Screen <strong>first</strong> so your plants stay in one place.
+                    </p>
+                    <button type="button" id="btn-onboarding-install" onclick="triggerPwaInstall()" class="hidden w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider py-2.5 rounded-xl transition shadow-lg shadow-emerald-900/25">
+                        📲 Install App to Home Screen
+                    </button>
+                    <div class="text-[11px] text-slate-400 space-y-1 pt-0.5">
+                        <div><strong class="text-slate-200">Android (Chrome):</strong> Tap <span class="text-white font-bold">⋮</span> (top right) → <span class="text-white font-semibold">Install app</span> or <span class="text-white font-semibold">Add to Home screen</span>.</div>
+                        <div><strong class="text-slate-200">iPhone (Safari):</strong> Tap <span class="text-white font-bold">□↑</span> (bottom bar) → <span class="text-white font-semibold">Add to Home Screen</span>.</div>
+                    </div>
+                </div>
+
+                <div id="onboarding-installed-ok" class="hidden text-xs text-emerald-300 font-semibold">
+                    ✅ Running as installed Home Screen app.
+                </div>
+            </div>
+
+            <!-- STEP 2: MANDATORY LOCAL BACKUP / RESTORE -->
+            <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-3.5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">Step 2 • Local Storage & Backup</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-red-500/15 text-red-300 border border-red-500/30">Required</span>
+                </div>
+
+                <p class="text-[11px] text-slate-300 leading-relaxed">
+                    All plants, photos, and logs are saved <strong>100% locally on this device</strong> (no cloud account). Export a <strong>.json</strong> backup regularly via <strong>⚙️</strong> so you never lose your data.
+                </p>
+
+                <div class="space-y-2 pt-0.5">
+                    <button type="button" onclick="completeOnboardingWithStarterBackup()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider py-3 px-4 rounded-xl transition shadow-lg shadow-blue-900/30 flex items-center justify-center gap-2">
+                        <span>⬇️ Download Starter Backup (.json) & Start</span>
+                    </button>
+                    <button type="button" onclick="triggerImportFromOnboarding()" class="w-full bg-[#181d2e] hover:bg-[#22283d] text-slate-200 border border-[#2a324d] font-bold text-xs uppercase tracking-wider py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2">
+                        <span>⬆️ Restore Existing Backup (.json)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- BATCH TENT / RESERVOIR METRIC MODAL -->
     <div id="batch-metrics-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" onclick="closeBatchMetricsModal()">
         <div class="uis-card rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto" onclick="event.stopPropagation()">
@@ -637,6 +697,9 @@
                     <span>⬆️ Restore Backup (.json)</span>
                 </label>
                 <input type="file" id="import-file" class="hidden" accept=".json" onchange="importData(event)">
+                <button type="button" onclick="reopenOnboardingGuide()" class="w-full bg-[#090a0f] hover:bg-[#181d2e] text-slate-400 hover:text-slate-200 border border-[#1e2336] font-semibold text-[11px] uppercase tracking-wider py-2.5 rounded-xl transition flex items-center justify-center gap-1.5">
+                    <span>📲 App Install & Setup Guide</span>
+                </button>
             </div>
 
             <p class="text-[11px] text-slate-500 text-center leading-relaxed">
@@ -1009,6 +1072,7 @@
         const stageKeys = ['veg', 'flower', 'cured', 'extracts'];
         const TARGET_CYCLE_DAYS = 90;
         const BACKUP_REMINDER_DAYS = 14;
+        const ONBOARDING_STORAGE_KEY = 'trichome_onboarding_done';
 
         const FLAVOR_OPTIONS = [
             "⛽ Gas / Diesel",
@@ -1052,6 +1116,7 @@
         let nfcAbortController = null;
         let isChainedTagFlow = false;
         let labelLayout = localStorage.getItem('trichome_label_layout') || 'standard';
+        let deferredInstallPrompt = null;
 
         /* EDITING & COMPARISON STATE */
         let editingMetricIndex = null;
@@ -1064,6 +1129,118 @@
         let compareMode = false;
         let compareSourcePlantId = null;
         let compareSelection = [];
+
+        /* MANDATORY FIRST-TIME ONBOARDING & PWA INSTALL HELPERS */
+        function isRunningStandalone() {
+            return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+                   (window.navigator && window.navigator.standalone === true);
+        }
+
+        function isOnboardingComplete() {
+            try {
+                return localStorage.getItem(ONBOARDING_STORAGE_KEY) === '1';
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function markOnboardingComplete() {
+            try {
+                localStorage.setItem(ONBOARDING_STORAGE_KEY, '1');
+            } catch (_) {}
+        }
+
+        function updateOnboardingInstallUI() {
+            const standalone = isRunningStandalone();
+            const badge = document.getElementById('onboarding-install-badge');
+            const browserWarning = document.getElementById('onboarding-browser-warning');
+            const installedOk = document.getElementById('onboarding-installed-ok');
+            const installBtn = document.getElementById('btn-onboarding-install');
+
+            if (!badge || !browserWarning || !installedOk) return;
+
+            if (standalone) {
+                badge.textContent = 'Installed App';
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                browserWarning.classList.add('hidden');
+                installedOk.classList.remove('hidden');
+            } else {
+                badge.textContent = 'Browser Mode';
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30';
+                browserWarning.classList.remove('hidden');
+                installedOk.classList.add('hidden');
+                if (installBtn) {
+                    installBtn.classList.toggle('hidden', !deferredInstallPrompt);
+                }
+            }
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            updateOnboardingInstallUI();
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            updateOnboardingInstallUI();
+        });
+
+        async function triggerPwaInstall() {
+            if (!deferredInstallPrompt) return;
+            try {
+                deferredInstallPrompt.prompt();
+                await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+                updateOnboardingInstallUI();
+            } catch (_) {}
+        }
+
+        function checkOnboardingRequirement() {
+            const modal = document.getElementById('onboarding-modal');
+            if (!modal) return;
+
+            if (plants.length > 0) {
+                markOnboardingComplete();
+                modal.classList.add('hidden');
+                return;
+            }
+
+            if (!isOnboardingComplete()) {
+                updateOnboardingInstallUI();
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function reopenOnboardingGuide() {
+            closeSettingsModal();
+            updateOnboardingInstallUI();
+            document.getElementById('onboarding-modal').classList.remove('hidden');
+        }
+
+        function completeOnboardingWithStarterBackup() {
+            const blob = new Blob([JSON.stringify(plants)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `trichome_tracker_backup_${new Date().toISOString().slice(0,10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+            recordBackupTimestamp();
+            markOnboardingComplete();
+            document.getElementById('onboarding-modal').classList.add('hidden');
+            showDashboardToast('✓ Starter backup saved! Use ⚙️ anytime to export backups.');
+        }
+
+        function triggerImportFromOnboarding() {
+            const input = document.getElementById('import-file');
+            if (input) input.click();
+        }
 
         /* BACKUP REMINDER HELPER */
         function updateBackupBadge() {
@@ -2440,6 +2617,7 @@
 
             updateBackupBadge();
             renderDashboard();
+            checkOnboardingRequirement();
         }
 
         function savePlantToDB(plant) {
@@ -2750,6 +2928,7 @@
             });
 
             plants.unshift(newPlant);
+            markOnboardingComplete();
             savePlantToDB(newPlant);
             document.getElementById('plant-form').reset();
             toggleNewPlantForm(false);
@@ -3723,9 +3902,11 @@
                         plants = imported.map(normalizePlant);
                         saveAllPlantsToDB(plants);
                         recordBackupTimestamp();
+                        markOnboardingComplete();
+                        document.getElementById('onboarding-modal').classList.add('hidden');
                         renderDashboard();
                         closeSettingsModal();
-                        alert("Backup successfully restored!"); 
+                        showDashboardToast(`✓ Backup restored (${plants.length} ${plants.length === 1 ? 'plant' : 'plants'})`);
                     }
                 } catch (err) {
                     alert("Invalid file!");
