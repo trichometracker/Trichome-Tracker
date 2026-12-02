@@ -66,10 +66,22 @@
     </header>
 
     <main class="max-w-2xl mx-auto px-4 mt-5">
-        <div id="view-dashboard" class="space-y-6">
+        <div id="view-dashboard" class="space-y-5">
             <div id="dashboard-toast" class="hidden bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 rounded-xl px-4 py-2.5 text-xs font-semibold flex justify-between items-center">
                 <span id="dashboard-toast-text"></span>
                 <button onclick="document.getElementById('dashboard-toast').classList.add('hidden')" class="text-emerald-400 hover:text-white ml-2">✕</button>
+            </div>
+
+            <!-- Tent & Reservoir Live Telemetry Strip -->
+            <div id="tent-status-card" class="hidden uis-card rounded-2xl p-3.5 shadow-xl space-y-2 border border-[#1e2336]">
+                <div class="flex justify-between items-center">
+                    <span class="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400 flex items-center gap-1.5">
+                        <span>⛺</span>
+                        <span>Latest Tent & Reservoir</span>
+                    </span>
+                    <span id="tent-status-updated" class="text-[10px] text-slate-500 font-semibold"></span>
+                </div>
+                <div id="tent-status-pills" class="flex flex-wrap gap-1.5 text-[11px]"></div>
             </div>
 
             <div>
@@ -89,16 +101,16 @@
                     <form id="plant-form" onsubmit="addPlant(event)" class="space-y-4">
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Strain</label>
-                            <input type="text" id="strain-input" required class="w-full uis-input rounded-xl px-4 py-3 text-sm placeholder-slate-600 transition" placeholder="e.g. Northern Lights, OG Kush...">
+                            <input type="text" id="strain-input" required class="w-full uis-input rounded-xl px-4 py-3 text-sm placeholder-slate-600 transition" placeholder="e.g. Double Grape, Mephisto's Wedding...">
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Breeder <span class="text-slate-600 normal-case font-normal">(Optional)</span></label>
-                                <input type="text" id="breeder-input" class="w-full uis-input rounded-xl px-4 py-3 text-sm placeholder-slate-600 transition" placeholder="e.g. Breeder / Seedbank...">
+                                <input type="text" id="breeder-input" class="w-full uis-input rounded-xl px-4 py-3 text-sm placeholder-slate-600 transition" placeholder="e.g. Mephisto Genetics, Speedrun...">
                             </div>
                             <div>
                                 <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Genetics / Cross <span class="text-slate-600 normal-case font-normal">(Optional)</span></label>
-                                <input type="text" id="genetics-input" class="w-full uis-input rounded-xl px-4 py-3 text-sm placeholder-slate-600 transition" placeholder="e.g. Parent A x Parent B...">
+                                <input type="text" id="genetics-input" class="w-full uis-input rounded-xl px-4 py-3 text-sm placeholder-slate-600 transition" placeholder="e.g. Sour Stomper x Grape Crinkle...">
                             </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -195,7 +207,11 @@
                         </button>
                         <div class="relative">
                             <button id="plant-actions-btn" onclick="togglePlantActionsMenu(event)" class="w-8 h-8 rounded-xl bg-[#181d2e] hover:bg-[#22283d] text-slate-300 border border-[#1e2336] flex items-center justify-center text-xs font-bold tracking-widest transition" title="More Options" aria-label="More Options">•••</button>
-                            <div id="plant-actions-menu" class="hidden absolute right-0 mt-1.5 w-40 bg-[#12151f] border border-[#2a324d] rounded-xl shadow-2xl py-1 z-40">
+                            <div id="plant-actions-menu" class="hidden absolute right-0 mt-1.5 w-48 bg-[#12151f] border border-[#2a324d] rounded-xl shadow-2xl py-1 z-40">
+                                <button onclick="closePlantActionsMenu(); exportStrainCardPNG()" class="w-full text-left px-3.5 py-2 text-xs text-emerald-300 hover:bg-[#181d2e] flex items-center gap-2 transition font-semibold">
+                                    <span>🖼️</span>
+                                    <span>Export Strain Card (PNG)</span>
+                                </button>
                                 <button onclick="closePlantActionsMenu(); openEditModal()" class="w-full text-left px-3.5 py-2 text-xs text-slate-200 hover:bg-[#181d2e] flex items-center gap-2 transition">
                                     <span>✏️</span>
                                     <span>Edit Plant</span>
@@ -210,7 +226,7 @@
                     </div>
                 </div>
 
-                <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-2.5 flex items-center justify-between gap-3">
+                <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-2.5 flex items-center justify-between gap-2.5">
                     <div class="flex items-center gap-3 min-w-0">
                         <div id="detail-ring-slot" class="shrink-0"></div>
                         <div class="min-w-0">
@@ -219,22 +235,24 @@
                         </div>
                     </div>
 
-                    <div id="germinating-action-box" class="hidden flex items-center gap-2 shrink-0">
-                        <button onclick="markSproutedToday()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-bold transition shadow-lg shadow-emerald-900/30 flex items-center gap-1.5">
+                    <div id="germinating-action-box" class="hidden flex items-center gap-1.5 shrink-0">
+                        <button onclick="markSproutedToday()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-2 rounded-xl text-xs font-bold transition shadow-lg shadow-emerald-900/30 flex items-center gap-1">
                             <span>🌱</span>
-                            <span>Sprouted Today</span>
+                            <span>Sprouted</span>
                         </button>
+                        <button onclick="toggleSproutDatePicker()" class="bg-[#181d2e] hover:bg-[#22283d] text-emerald-300 border border-emerald-500/30 px-2 py-2 rounded-xl text-xs font-bold transition" title="Pick Sprout Date">📅</button>
                     </div>
 
-                    <div id="water-widget-box" class="flex items-center gap-2 shrink-0">
-                        <div class="text-right hidden xs:block">
+                    <div id="water-widget-box" class="flex items-center gap-1.5 shrink-0">
+                        <div class="text-right hidden xs:block mr-0.5">
                             <span class="text-[9px] text-slate-500 uppercase font-bold tracking-wider block">Watered</span>
                             <span id="water-days-ago" class="text-[11px] text-blue-400 font-bold">-</span>
                         </div>
-                        <button onclick="recordWatering()" id="btn-water-quick" class="bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 border border-blue-500/35 px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                        <button onclick="recordWatering()" id="btn-water-quick" class="bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 border border-blue-500/35 px-2.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
                             <span>💧</span>
                             <span id="water-btn-text">Water</span>
                         </button>
+                        <button onclick="toggleWaterDatePicker()" class="bg-[#181d2e] hover:bg-[#22283d] text-blue-300 border border-blue-500/25 px-2 py-2 rounded-xl text-xs font-bold transition" title="Log Watering on Custom Date">📅</button>
                     </div>
 
                     <div id="archive-compact-stats" class="hidden flex items-center gap-2 shrink-0">
@@ -243,6 +261,26 @@
                             <span>🔒 ★</span>
                             <span id="plant-rating-display">8.0</span>
                         </button>
+                    </div>
+                </div>
+
+                <!-- Inline Custom Sprout Date Drawer -->
+                <div id="sprout-date-drawer" class="hidden bg-[#090a0f] border border-emerald-500/30 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                    <span class="text-[11px] text-emerald-300 font-semibold">Sprouted date:</span>
+                    <div class="flex items-center gap-1.5">
+                        <input type="date" id="inline-sprout-date" class="uis-input rounded-lg px-2.5 py-1 text-xs">
+                        <button type="button" onclick="saveCustomSproutDate()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg text-xs font-bold">Set</button>
+                        <button type="button" onclick="document.getElementById('sprout-date-drawer').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs px-1">✕</button>
+                    </div>
+                </div>
+
+                <!-- Inline Custom Watering Date Drawer -->
+                <div id="water-date-drawer" class="hidden bg-[#090a0f] border border-blue-500/30 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                    <span class="text-[11px] text-blue-300 font-semibold">Last watered:</span>
+                    <div class="flex items-center gap-1.5">
+                        <input type="date" id="inline-water-date" class="uis-input rounded-lg px-2.5 py-1 text-xs">
+                        <button type="button" onclick="saveCustomWaterDate()" class="bg-blue-600 hover:bg-blue-500 text-white px-2.5 py-1 rounded-lg text-xs font-bold">Save</button>
+                        <button type="button" onclick="document.getElementById('water-date-drawer').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs px-1">✕</button>
                     </div>
                 </div>
 
@@ -302,7 +340,7 @@
                     </button>
                     <button type="button" id="detail-tab-btn-harvest" onclick="switchDetailTab('harvest')" class="py-2 px-2 rounded-xl text-[11px] font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent">
                         <span>🔬</span>
-                        <span>Ripeness & Yield</span>
+                        <span>Ripeness & Rosin</span>
                     </button>
                     <button type="button" id="detail-tab-btn-sensory" onclick="switchDetailTab('sensory')" class="py-2 px-2 rounded-xl text-[11px] font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent">
                         <span>👃</span>
@@ -386,6 +424,16 @@
                         </div>
                     </div>
 
+                    <!-- Hash / Dry Sift Extraction Log -->
+                    <div class="uis-card rounded-2xl p-4 shadow-xl space-y-3">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-bold text-white text-xs uppercase tracking-[0.15em]">❄️ Hash / Dry Sift Log</h3>
+                            <button type="button" onclick="openHashModal()" class="bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/30 px-2.5 py-1 rounded-xl text-[11px] font-bold uppercase tracking-wider transition">+ Log Hash</button>
+                        </div>
+                        <div id="hash-logs-container" class="space-y-2"></div>
+                    </div>
+
+                    <!-- Rosin Press Log -->
                     <div class="uis-card rounded-2xl p-4 shadow-xl space-y-3">
                         <div class="flex justify-between items-center">
                             <h3 class="font-bold text-white text-xs uppercase tracking-[0.15em]">🍯 Rosin Press Log</h3>
@@ -430,6 +478,7 @@
         </div>
     </main>
 
+    <!-- Onboarding Modal -->
     <div id="onboarding-modal" class="fixed inset-0 bg-[#0b0c10]/95 backdrop-blur-md hidden z-50 flex items-center justify-center p-4">
         <div class="uis-card rounded-2xl p-5 w-full max-w-sm shadow-2xl space-y-4 border border-[#2a324d]" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between">
@@ -498,8 +547,9 @@
         </div>
     </div>
 
+    <!-- Batch Tent / Reservoir Metrics Modal -->
     <div id="batch-metrics-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" onclick="closeBatchMetricsModal()">
-        <div class="uis-card rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto" onclick="event.stopPropagation()">
+        <div class="uis-card rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-3.5 max-h-[92vh] overflow-y-auto" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center">
                 <h3 class="text-sm font-bold uppercase tracking-[0.15em] text-white">🌡️ Log Tent / Reservoir Feed</h3>
                 <button onclick="closeBatchMetricsModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
@@ -513,10 +563,13 @@
                 <div id="batch-plants-selector" class="flex flex-wrap gap-1.5"></div>
             </div>
 
-            <div class="flex flex-wrap gap-1.5">
-                <button type="button" onclick="applyBatchMetricPreset('veg')" class="bg-[#181d2e] hover:bg-[#22283d] text-emerald-400 border border-[#1e2336] px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">🌱 Veg Feed</button>
-                <button type="button" onclick="applyBatchMetricPreset('bloom')" class="bg-[#181d2e] hover:bg-[#22283d] text-blue-400 border border-[#1e2336] px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">🌸 Bloom Feed</button>
-                <button type="button" onclick="applyBatchMetricPreset('flush')" class="bg-[#181d2e] hover:bg-[#22283d] text-slate-300 border border-[#1e2336] px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">💧 Flush / RO</button>
+            <!-- Feed Presets -->
+            <div class="space-y-1.5">
+                <div class="flex justify-between items-center">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Feed Presets</span>
+                    <button type="button" onclick="saveCurrentAsPreset('batch')" class="text-[11px] text-emerald-400 hover:text-emerald-300 font-semibold">+ Save Current as Preset</button>
+                </div>
+                <div id="batch-presets-container" class="flex flex-wrap gap-1.5"></div>
             </div>
 
             <div class="grid grid-cols-3 gap-2.5">
@@ -525,9 +578,16 @@
                 <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Dose (g/L)</label><input type="text" id="batch-metric-dosage" placeholder="0.8 g/L" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-3 gap-2.5">
                 <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Temp (°C)</label><input type="number" step="0.1" id="batch-metric-temp" oninput="updateBatchLiveVPDPreview()" placeholder="24.5" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
                 <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Humidity (%)</label><input type="number" step="0.1" id="batch-metric-rh" oninput="updateBatchLiveVPDPreview()" placeholder="58" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
+                <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Water (°C)</label><input type="number" step="0.1" id="batch-metric-water-temp" placeholder="20.5" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+                <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Runoff pH</label><input type="number" step="0.1" id="batch-metric-runoff-ph" placeholder="6.0" class="w-full uis-input rounded-xl px-3 py-2 text-xs transition"></div>
+                <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Runoff EC</label><input type="number" step="0.01" id="batch-metric-runoff-ec" placeholder="1.6" class="w-full uis-input rounded-xl px-3 py-2 text-xs transition"></div>
+                <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Date</label><input type="date" id="batch-metric-date" class="w-full uis-input rounded-xl px-2.5 py-2 text-xs transition"></div>
             </div>
 
             <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl px-3.5 py-2.5 flex justify-between items-center text-xs">
@@ -535,7 +595,7 @@
                 <span id="batch-live-vpd-result" class="text-slate-500 font-semibold">Enter Temp & RH</span>
             </div>
 
-            <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Note / Feed Details</label><input type="text" id="batch-metric-note" placeholder="e.g. Reservoir refill, Powder Feeding Hybrids" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
+            <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Note / Feed Details</label><input type="text" id="batch-metric-note" placeholder="e.g. AutoPot 48L refill, GHF Hybrids + CalMag" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
 
             <div class="flex space-x-3 pt-1">
                 <button type="button" onclick="closeBatchMetricsModal()" class="flex-1 bg-[#181d2e] hover:bg-[#22283d] text-slate-300 font-semibold py-3 rounded-xl transition text-xs uppercase tracking-wider border border-[#1e2336]">Cancel</button>
@@ -544,6 +604,67 @@
         </div>
     </div>
 
+    <!-- Hash / Dry Sift Log Modal -->
+    <div id="hash-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" onclick="closeHashModal()">
+        <div class="uis-card rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center">
+                <h3 id="hash-modal-title" class="text-sm font-bold uppercase tracking-[0.15em] text-white">❄️ Log Hash / Dry Sift</h3>
+                <button onclick="closeHashModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Date</label>
+                    <input type="date" id="hash-date" class="w-full uis-input rounded-xl px-3 py-2 text-xs transition">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Method</label>
+                    <select id="hash-method" class="w-full uis-input rounded-xl px-3 py-2 text-xs transition">
+                        <option value="Dry Sift">Dry Sift (Tumbler / Screen)</option>
+                        <option value="Bubble Hash">Ice Water Bubble Hash</option>
+                        <option value="Static Sift">Static Tech Sift</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Input (g)</label>
+                    <input type="number" step="0.1" id="hash-in" oninput="updateLiveHashReturn()" placeholder="100.0" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Total Out (g)</label>
+                    <input type="number" step="0.01" id="hash-out" oninput="updateLiveHashReturn()" placeholder="12.5" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Washes / Mins</label>
+                    <input type="text" id="hash-passes" placeholder="e.g. 3 washes" class="w-full uis-input rounded-xl px-3 py-2 text-xs transition">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Micron Grades Collected</label>
+                <input type="text" id="hash-grades" placeholder="e.g. 160µ: 2.1g • 120µ: 6.4g • 90µ: 4.0g" class="w-full uis-input rounded-xl px-3 py-2 text-xs transition">
+            </div>
+
+            <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl px-3.5 py-2.5 flex justify-between items-center text-xs">
+                <span class="text-slate-400 font-semibold uppercase text-[10px] tracking-wider">Hash Return</span>
+                <span id="hash-live-return" class="text-cyan-400 font-black">-</span>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Notes</label>
+                <input type="text" id="hash-note" placeholder="e.g. Fresh frozen, sandy light blonde heads" class="w-full uis-input rounded-xl px-3 py-2 text-xs transition">
+            </div>
+
+            <div class="flex space-x-3 pt-1">
+                <button type="button" onclick="closeHashModal()" class="flex-1 bg-[#181d2e] hover:bg-[#22283d] text-slate-300 font-semibold py-3 rounded-xl transition text-xs uppercase tracking-wider border border-[#1e2336]">Cancel</button>
+                <button type="button" id="btn-save-hash" onclick="saveHashLog()" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-3 rounded-xl transition text-xs uppercase tracking-wider">Save Hash</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rosin Press Modal -->
     <div id="press-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" onclick="closePressModal()">
         <div class="uis-card rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center">
@@ -567,10 +688,10 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-2.5">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div>
-                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Micron Bag</label>
-                    <select id="press-micron" class="w-full uis-input rounded-xl px-2.5 py-2 text-xs transition">
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Micron</label>
+                    <select id="press-micron" class="w-full uis-input rounded-xl px-2 py-2 text-xs transition">
                         <option value="90µ">90µ</option>
                         <option value="120µ">120µ</option>
                         <option value="37µ">37µ</option>
@@ -582,11 +703,15 @@
                 </div>
                 <div>
                     <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Temp (°C)</label>
-                    <input type="number" id="press-temp" placeholder="85" class="w-full uis-input rounded-xl px-3 py-2 text-xs transition">
+                    <input type="number" id="press-temp" placeholder="85" class="w-full uis-input rounded-xl px-2.5 py-2 text-xs transition">
                 </div>
                 <div>
-                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Time (sec)</label>
-                    <input type="number" id="press-time" placeholder="150" class="w-full uis-input rounded-xl px-3 py-2 text-xs transition">
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Time (s)</label>
+                    <input type="number" id="press-time" placeholder="150" class="w-full uis-input rounded-xl px-2.5 py-2 text-xs transition">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">PSI / Bar</label>
+                    <input type="text" id="press-pressure" placeholder="850 psi" class="w-full uis-input rounded-xl px-2.5 py-2 text-xs transition">
                 </div>
             </div>
 
@@ -608,7 +733,7 @@
 
             <div>
                 <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Press Notes</label>
-                <input type="text" id="press-note" placeholder="e.g. 30s warmup, golden budder right off the parchment" class="w-full uis-input rounded-xl px-3 py-2 text-xs transition">
+                <input type="text" id="press-note" placeholder="e.g. Bottle-tech, 30s warmup, golden budder" class="w-full uis-input rounded-xl px-3 py-2 text-xs transition">
             </div>
 
             <div class="flex space-x-3 pt-1">
@@ -618,6 +743,7 @@
         </div>
     </div>
 
+    <!-- Compare Modal -->
     <div id="compare-modal" class="fixed inset-0 bg-black/95 backdrop-blur-md hidden z-50 flex flex-col justify-between p-3 sm:p-5" onclick="closeCompareModal()">
         <div class="max-w-4xl w-full mx-auto flex justify-between items-center pb-2" onclick="event.stopPropagation()">
             <div class="flex items-center gap-2">
@@ -636,6 +762,7 @@
         </div>
     </div>
 
+    <!-- Settings / Backup Modal -->
     <div id="settings-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" onclick="closeSettingsModal()">
         <div class="uis-card rounded-2xl p-6 w-full max-w-sm shadow-2xl space-y-4" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center border-b border-[#1e2336] pb-3">
@@ -668,11 +795,12 @@
             </div>
 
             <p class="text-[11px] text-slate-500 text-center leading-relaxed">
-                All plants and photos are stored locally in your browser's IndexedDB. Export a backup regularly to keep a copy safe.
+                All plants, presets, and photos are stored locally in your browser's IndexedDB. Export a backup regularly to keep a copy safe.
             </p>
         </div>
     </div>
 
+    <!-- New Plant Tag Prompt -->
     <div id="new-plant-tag-prompt-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
         <div class="uis-card rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-5 border border-emerald-500/30">
             <div class="space-y-1.5 text-center">
@@ -710,6 +838,7 @@
         </div>
     </div>
 
+    <!-- Tag & Label Modal -->
     <div id="tag-label-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" onclick="closeTagLabelModal()">
         <div class="uis-card rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center">
@@ -795,6 +924,7 @@
         </div>
     </div>
 
+    <!-- Curing Modal -->
     <div id="curing-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" onclick="closeCuringModal()">
         <div class="uis-card rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4" onclick="event.stopPropagation()">
             <h3 id="curing-modal-title" class="text-sm font-bold uppercase tracking-[0.15em] text-white">New Curing Log</h3>
@@ -810,6 +940,7 @@
         </div>
     </div>
 
+    <!-- Lightbox Modal -->
     <div id="lightbox-modal" class="fixed inset-0 bg-black/95 backdrop-blur-md hidden z-50 flex flex-col items-center justify-center p-3 overflow-y-auto" onclick="closeLightbox()">
         <div class="w-full max-w-2xl flex justify-between items-center mb-2 z-50" onclick="event.stopPropagation()">
             <div id="lightbox-meta" class="text-[11px] text-slate-300 font-semibold uppercase tracking-wider bg-[#12151f]/90 border border-[#1e2336] px-3 py-1.5 rounded-xl"></div>
@@ -853,25 +984,35 @@
         </div>
     </div>
 
+    <!-- Single Plant Metrics Modal -->
     <div id="metrics-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" onclick="closeMetricsModal()">
-        <div class="uis-card rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto" onclick="event.stopPropagation()">
+        <div class="uis-card rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-3.5 max-h-[92vh] overflow-y-auto" onclick="event.stopPropagation()">
             <h3 id="metrics-modal-title" class="text-sm font-bold uppercase tracking-[0.15em] text-white">Add Environment / Nutrient Metric</h3>
             
-            <div class="flex flex-wrap gap-1.5">
-                <button type="button" onclick="applyMetricPreset('veg')" class="bg-[#181d2e] hover:bg-[#22283d] text-emerald-400 border border-[#1e2336] px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">🌱 Veg Feed</button>
-                <button type="button" onclick="applyMetricPreset('bloom')" class="bg-[#181d2e] hover:bg-[#22283d] text-blue-400 border border-[#1e2336] px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">🌸 Bloom Feed</button>
-                <button type="button" onclick="applyMetricPreset('flush')" class="bg-[#181d2e] hover:bg-[#22283d] text-slate-300 border border-[#1e2336] px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">💧 Flush / RO</button>
+            <!-- Feed Presets -->
+            <div class="space-y-1.5">
+                <div class="flex justify-between items-center">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Feed Presets</span>
+                    <button type="button" onclick="saveCurrentAsPreset('single')" class="text-[11px] text-emerald-400 hover:text-emerald-300 font-semibold">+ Save Current as Preset</button>
+                </div>
+                <div id="single-presets-container" class="flex flex-wrap gap-1.5"></div>
             </div>
 
             <div class="grid grid-cols-3 gap-2.5">
-                <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">pH</label><input type="number" step="0.1" id="metric-ph" placeholder="6.0" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
-                <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">EC (mS/cm)</label><input type="number" step="0.01" id="metric-ec" placeholder="1.6" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
+                <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">pH</label><input type="number" step="0.1" id="metric-ph" placeholder="5.8" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
+                <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">EC (mS/cm)</label><input type="number" step="0.01" id="metric-ec" placeholder="1.4" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
                 <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Dose (g/L)</label><input type="text" id="metric-dosage" placeholder="0.8 g/L" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
             </div>
 
             <div class="grid grid-cols-3 gap-2.5">
                 <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Temp (°C)</label><input type="number" step="0.1" id="metric-temp" oninput="updateLiveVPDPreview()" placeholder="24.5" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
                 <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Humidity (%)</label><input type="number" step="0.1" id="metric-rh" oninput="updateLiveVPDPreview()" placeholder="58" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
+                <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Water (°C)</label><input type="number" step="0.1" id="metric-water-temp" placeholder="20.5" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+                <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Runoff pH</label><input type="number" step="0.1" id="metric-runoff-ph" placeholder="6.0" class="w-full uis-input rounded-xl px-3 py-2 text-xs transition"></div>
+                <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Runoff EC</label><input type="number" step="0.01" id="metric-runoff-ec" placeholder="1.6" class="w-full uis-input rounded-xl px-3 py-2 text-xs transition"></div>
                 <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Date</label><input type="date" id="metric-date" class="w-full uis-input rounded-xl px-2.5 py-2 text-xs transition"></div>
             </div>
 
@@ -880,7 +1021,7 @@
                 <span id="live-vpd-result" class="text-slate-500 font-semibold">Enter Temp & RH</span>
             </div>
 
-            <div><label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Note / Extra</label><input type="text" id="metric-note" placeholder="e.g. Powder Feeding + Cal-Mag" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
+            <div><label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Note / Extra</label><input type="text" id="metric-note" placeholder="e.g. GHF Hybrids + CalMag in RO" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
 
             <div id="metric-extra-plants-box" class="hidden space-y-1.5 pt-1 border-t border-[#1e2336]">
                 <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Also copy to other active plants</label>
@@ -894,6 +1035,7 @@
         </div>
     </div>
 
+    <!-- Edit Plant Modal -->
     <div id="edit-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" onclick="closeEditModal()">
         <div class="uis-card rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto" onclick="event.stopPropagation()">
             <h3 class="text-sm font-bold uppercase tracking-[0.15em] text-white">Edit Plant</h3>
@@ -931,6 +1073,7 @@
         </div>
     </div>
 
+    <!-- Photo Source Modal -->
     <div id="source-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" onclick="closeSourceModal()">
         <div class="uis-card rounded-2xl p-6 w-full max-w-xs shadow-2xl space-y-4 text-center" onclick="event.stopPropagation()">
             <h3 class="text-xs font-bold uppercase tracking-[0.15em] text-white">Add Photo</h3>
@@ -950,6 +1093,7 @@
         <input type="file" id="hidden-file-input" accept="image/*" multiple class="hidden" onchange="handleImageSelected(event)">
     </div>
 
+    <!-- Photo Feedback Modal -->
     <div id="feedback-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
         <div class="uis-card rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4">
             <div class="flex justify-between items-center">
@@ -966,6 +1110,23 @@
             <div class="flex space-x-3 pt-2">
                 <button onclick="closeFeedbackModal()" class="flex-1 bg-[#181d2e] hover:bg-[#22283d] text-slate-300 font-semibold py-3 rounded-xl transition text-xs uppercase tracking-wider border border-[#1e2336]">Cancel</button>
                 <button onclick="saveFeedbackAndImage()" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl transition text-xs uppercase tracking-wider">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Strain Card Preview Modal -->
+    <div id="strain-card-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md hidden z-50 flex items-center justify-center p-4" onclick="closeStrainCardModal()">
+        <div class="uis-card rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4 border border-[#2a324d]" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center">
+                <h3 class="text-xs font-bold uppercase tracking-[0.15em] text-white">🖼️ Strain Report Card</h3>
+                <button onclick="closeStrainCardModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+            </div>
+            <div class="rounded-xl overflow-hidden border border-[#1e2336] bg-[#090a0f] flex items-center justify-center">
+                <img id="strain-card-preview-img" class="w-full h-auto max-h-[65vh] object-contain">
+            </div>
+            <div class="flex gap-2.5">
+                <button type="button" onclick="closeStrainCardModal()" class="flex-1 bg-[#181d2e] hover:bg-[#22283d] text-slate-300 font-semibold py-3 rounded-xl transition text-xs uppercase tracking-wider border border-[#1e2336]">Close</button>
+                <a id="strain-card-download-link" download="strain_report.png" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl transition text-xs uppercase tracking-wider text-center shadow-lg shadow-emerald-900/25">⬇️ Save PNG</a>
             </div>
         </div>
     </div>
@@ -1019,7 +1180,7 @@
 
                 if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
                     const swCode = `
-                        const CACHE_NAME = 'trichome-tracker-v1';
+                        const CACHE_NAME = 'trichome-tracker-v2';
                         const ASSETS = [
                             './',
                             'https://cdn.tailwindcss.com',
@@ -1061,6 +1222,13 @@
         const TARGET_CYCLE_DAYS = 90;
         const BACKUP_REMINDER_DAYS = 14;
         const ONBOARDING_STORAGE_KEY = 'trichome_onboarding_done';
+        const PRESETS_STORAGE_KEY = 'trichome_feed_presets_v1';
+
+        const DEFAULT_FEED_PRESETS = [
+            { id: 'def-veg', name: '🌱 Veg Feed', ph: '5.8', ec: '1.4', dosage: '', note: 'Veg feed + CalMag' },
+            { id: 'def-bloom', name: '🌸 Bloom Feed', ph: '6.0', ec: '1.8', dosage: '', note: 'Bloom feed + PK' },
+            { id: 'def-flush', name: '💧 Flush / RO', ph: '6.2', ec: '0.1', dosage: '', note: 'Pure RO water flush' }
+        ];
 
         const FLAVOR_OPTIONS = [
             "⛽ Gas / Diesel",
@@ -1093,6 +1261,7 @@
 
         let db = null;
         let plants = [];
+        let feedPresets = loadFeedPresets();
         let activePlantId = null;
         let currentCategory = 'all';
         let activeDetailTab = 'logs';
@@ -1110,6 +1279,7 @@
         let editingMetricIndex = null;
         let editingCuringIndex = null;
         let editingPressIndex = null;
+        let editingHashIndex = null;
         let batchSelectedPlantIds = new Set();
         let extraMetricSelectedPlantIds = new Set();
         let lightboxStageKey = null;
@@ -1118,6 +1288,152 @@
         let compareSourcePlantId = null;
         let compareSelection = [];
 
+        /* --- Local Date & Timestamp Helpers --- */
+        function getTodayStr() {
+            const today = new Date();
+            return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        }
+
+        function buildTimestampForDate(dateStr) {
+            const targetDate = (dateStr || getTodayStr()).slice(0, 10);
+            const now = new Date();
+            if (targetDate === getTodayStr()) {
+                return now.toISOString();
+            }
+            const parts = targetDate.split('-').map(Number);
+            if (parts.length === 3) {
+                const localDt = new Date(parts[0], parts[1] - 1, parts[2], now.getHours(), now.getMinutes(), now.getSeconds());
+                return localDt.toISOString();
+            }
+            return now.toISOString();
+        }
+
+        function extractLocalDateStr(isoOrDateStr) {
+            if (!isoOrDateStr) return '';
+            const raw = String(isoOrDateStr);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+            const d = new Date(raw);
+            if (isNaN(d.getTime())) return raw.slice(0, 10);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function parseLocalDate(dateInput) {
+            if (!dateInput) {
+                const now = new Date();
+                return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            }
+            if (dateInput instanceof Date) {
+                return new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate());
+            }
+            const str = extractLocalDateStr(dateInput);
+            const parts = str.split('-').map(Number);
+            if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+                return new Date(parts[0], parts[1] - 1, parts[2]);
+            }
+            const fallback = new Date(dateInput);
+            return new Date(fallback.getFullYear(), fallback.getMonth(), fallback.getDate());
+        }
+
+        function calculateElapsedDays(startDate, endDate) {
+            const start = parseLocalDate(startDate);
+            const end = endDate ? parseLocalDate(endDate) : parseLocalDate(new Date());
+            const diffDays = Math.round((end - start) / (1000 * 60 * 60 * 24));
+            return diffDays >= 0 ? diffDays : 0;
+        }
+
+        function calculateDayNumber(startDate, endDate) {
+            return calculateElapsedDays(startDate, endDate) + 1;
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return "";
+            const str = extractLocalDateStr(dateString);
+            const parts = str.split('-');
+            return parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : dateString;
+        }
+
+        /* --- Custom Feed Presets --- */
+        function loadFeedPresets() {
+            try {
+                const raw = localStorage.getItem(PRESETS_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                }
+            } catch (_) {}
+            return [...DEFAULT_FEED_PRESETS];
+        }
+
+        function persistFeedPresets() {
+            try {
+                localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(feedPresets));
+            } catch (_) {}
+        }
+
+        function renderFeedPresets(context) {
+            const containerId = context === 'batch' ? 'batch-presets-container' : 'single-presets-container';
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            container.innerHTML = feedPresets.map(preset => {
+                const isCustom = !String(preset.id).startsWith('def-');
+                return `
+                    <div class="inline-flex items-center bg-[#181d2e] border border-[#1e2336] rounded-lg overflow-hidden">
+                        <button type="button" onclick="applyFeedPreset('${context}', '${escapeHtml(preset.id)}')" class="px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-[#22283d] transition">
+                            ${escapeHtml(preset.name)}
+                        </button>
+                        ${isCustom ? `<button type="button" onclick="deleteFeedPreset('${escapeHtml(preset.id)}')" class="px-1.5 py-1 text-[10px] text-slate-500 hover:text-red-400 border-l border-[#1e2336] transition" title="Remove preset">✕</button>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function applyFeedPreset(context, presetId) {
+            const preset = feedPresets.find(p => String(p.id) === String(presetId));
+            if (!preset) return;
+            const prefix = context === 'batch' ? 'batch-metric-' : 'metric-';
+            document.getElementById(`${prefix}ph`).value = preset.ph || '';
+            document.getElementById(`${prefix}ec`).value = preset.ec || '';
+            document.getElementById(`${prefix}dosage`).value = preset.dosage || '';
+            document.getElementById(`${prefix}note`).value = preset.note || '';
+        }
+
+        function saveCurrentAsPreset(context) {
+            const prefix = context === 'batch' ? 'batch-metric-' : 'metric-';
+            const ph = document.getElementById(`${prefix}ph`).value.trim();
+            const ec = document.getElementById(`${prefix}ec`).value.trim();
+            const dosage = document.getElementById(`${prefix}dosage`).value.trim();
+            const note = document.getElementById(`${prefix}note`).value.trim();
+
+            if (!ph && !ec && !dosage && !note) {
+                alert('Enter pH, EC, Dose, or Note first before saving a preset.');
+                return;
+            }
+
+            const name = prompt('Preset name (e.g. "GHF Hybrids 0.8g + CalMag"):');
+            if (!name || !name.trim()) return;
+
+            feedPresets.push({
+                id: 'usr-' + Date.now(),
+                name: name.trim(),
+                ph,
+                ec,
+                dosage,
+                note
+            });
+            persistFeedPresets();
+            renderFeedPresets('single');
+            renderFeedPresets('batch');
+        }
+
+        function deleteFeedPreset(presetId) {
+            feedPresets = feedPresets.filter(p => String(p.id) !== String(presetId));
+            persistFeedPresets();
+            renderFeedPresets('single');
+            renderFeedPresets('batch');
+        }
+
+        /* --- PWA / Onboarding --- */
         function isRunningStandalone() {
             return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
                    (window.navigator && window.navigator.standalone === true);
@@ -1220,11 +1536,12 @@
         }
 
         function completeOnboardingWithStarterBackup() {
-            const blob = new Blob([JSON.stringify(plants)], { type: 'application/json' });
+            const payload = { version: 2, plants, feedPresets };
+            const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `trichome_tracker_backup_${new Date().toISOString().slice(0,10)}.json`;
+            a.download = `trichome_tracker_backup_${getTodayStr()}.json`;
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -1303,8 +1620,10 @@
         }
 
         const MODAL_IDS = [
+            'strain-card-modal',
             'lightbox-modal',
             'compare-modal',
+            'hash-modal',
             'press-modal',
             'batch-metrics-modal',
             'tag-label-modal',
@@ -1392,6 +1711,7 @@
                 metrics: Array.isArray(p.metrics) ? p.metrics : [],
                 curingLogs: Array.isArray(p.curingLogs) ? p.curingLogs : [],
                 pressLogs: Array.isArray(p.pressLogs) ? p.pressLogs : [],
+                hashLogs: Array.isArray(p.hashLogs) ? p.hashLogs : [],
                 stages: p.stages || {},
                 trichomes: p.trichomes || { clear: 0, cloudy: 80, amber: 20 },
                 yieldData: p.yieldData || { wet: '', dry: '', rosin: '' },
@@ -1544,6 +1864,53 @@
             return 'Ripening / Harvest Window';
         }
 
+        /* --- Dashboard Tent / Reservoir Telemetry Bar --- */
+        function renderTentTelemetryCard() {
+            const card = document.getElementById('tent-status-card');
+            const pillsEl = document.getElementById('tent-status-pills');
+            const updatedEl = document.getElementById('tent-status-updated');
+            if (!card || !pillsEl || !updatedEl) return;
+
+            const activePlants = plants.filter(p => !p.harvestedDate);
+            let latestMetric = null;
+
+            activePlants.forEach(p => {
+                (p.metrics || []).forEach(m => {
+                    if (!latestMetric || String(m.date || '').localeCompare(String(latestMetric.date || '')) > 0) {
+                        latestMetric = m;
+                    }
+                });
+            });
+
+            if (!latestMetric) {
+                card.classList.add('hidden');
+                return;
+            }
+
+            const pills = [];
+            if (latestMetric.ph) pills.push(`<span class="bg-[#090a0f] border border-[#1e2336] px-2.5 py-1 rounded-lg text-slate-300">pH <strong class="text-white">${escapeHtml(latestMetric.ph)}</strong></span>`);
+            if (latestMetric.ec) pills.push(`<span class="bg-[#090a0f] border border-[#1e2336] px-2.5 py-1 rounded-lg text-slate-300">EC <strong class="text-white">${escapeHtml(latestMetric.ec)}</strong></span>`);
+            if (latestMetric.waterTemp) pills.push(`<span class="bg-[#090a0f] border border-[#1e2336] px-2.5 py-1 rounded-lg text-cyan-300">💧 <strong class="text-white">${escapeHtml(latestMetric.waterTemp)}°C</strong></span>`);
+            if (latestMetric.temp) pills.push(`<span class="bg-[#090a0f] border border-[#1e2336] px-2.5 py-1 rounded-lg text-slate-300">🌡️ <strong class="text-white">${escapeHtml(latestMetric.temp)}°C</strong></span>`);
+            if (latestMetric.rh) pills.push(`<span class="bg-[#090a0f] border border-[#1e2336] px-2.5 py-1 rounded-lg text-slate-300">RH <strong class="text-white">${escapeHtml(latestMetric.rh)}%</strong></span>`);
+
+            const vpdInfo = calculateVPD(latestMetric.temp, latestMetric.rh);
+            if (vpdInfo) {
+                pills.push(`<span class="bg-[#090a0f] border border-[#1e2336] px-2.5 py-1 rounded-lg ${vpdInfo.color} font-bold">VPD ${escapeHtml(vpdInfo.val)} kPa</span>`);
+            }
+
+            if (pills.length === 0) {
+                card.classList.add('hidden');
+                return;
+            }
+
+            const daysAgo = calculateElapsedDays(latestMetric.date);
+            updatedEl.textContent = daysAgo === 0 ? 'Logged today' : (daysAgo === 1 ? '1d ago' : `${daysAgo}d ago`);
+            pillsEl.innerHTML = pills.join('');
+            card.classList.remove('hidden');
+        }
+
+        /* --- Batch Tent / Reservoir Metrics --- */
         function openBatchMetricsModal() {
             const activePlants = plants.filter(p => !p.harvestedDate);
             if (activePlants.length === 0) {
@@ -1551,9 +1918,11 @@
                 return;
             }
             batchSelectedPlantIds = new Set(activePlants.map(p => p.id));
-            ['batch-metric-ph', 'batch-metric-ec', 'batch-metric-dosage', 'batch-metric-temp', 'batch-metric-rh', 'batch-metric-note'].forEach(id => {
+            ['batch-metric-ph', 'batch-metric-ec', 'batch-metric-dosage', 'batch-metric-temp', 'batch-metric-rh', 'batch-metric-water-temp', 'batch-metric-runoff-ph', 'batch-metric-runoff-ec', 'batch-metric-note'].forEach(id => {
                 document.getElementById(id).value = '';
             });
+            document.getElementById('batch-metric-date').value = getTodayStr();
+            renderFeedPresets('batch');
             updateBatchLiveVPDPreview();
             renderBatchPlantSelector();
             document.getElementById('batch-metrics-modal').classList.remove('hidden');
@@ -1600,22 +1969,6 @@
             }).join('');
         }
 
-        function applyBatchMetricPreset(type) {
-            if (type === 'veg') {
-                document.getElementById('batch-metric-ph').value = '5.8';
-                document.getElementById('batch-metric-ec').value = '1.4';
-                document.getElementById('batch-metric-note').value = 'Veg feed + Cal-Mag';
-            } else if (type === 'bloom') {
-                document.getElementById('batch-metric-ph').value = '6.0';
-                document.getElementById('batch-metric-ec').value = '1.8';
-                document.getElementById('batch-metric-note').value = 'Bloom feed + PK';
-            } else if (type === 'flush') {
-                document.getElementById('batch-metric-ph').value = '6.2';
-                document.getElementById('batch-metric-ec').value = '0.1';
-                document.getElementById('batch-metric-note').value = 'Pure RO water flush';
-            }
-        }
-
         function updateBatchLiveVPDPreview() {
             const temp = document.getElementById('batch-metric-temp').value;
             const rh = document.getElementById('batch-metric-rh').value;
@@ -1640,15 +1993,19 @@
             const dosage = document.getElementById('batch-metric-dosage').value.trim();
             const temp = document.getElementById('batch-metric-temp').value;
             const rh = document.getElementById('batch-metric-rh').value;
+            const waterTemp = document.getElementById('batch-metric-water-temp').value;
+            const runoffPh = document.getElementById('batch-metric-runoff-ph').value;
+            const runoffEc = document.getElementById('batch-metric-runoff-ec').value;
             const note = document.getElementById('batch-metric-note').value.trim();
+            const dateVal = document.getElementById('batch-metric-date').value || getTodayStr();
 
-            if (!ph && !ec && !dosage && !temp && !rh && !note) {
+            if (!ph && !ec && !dosage && !temp && !rh && !waterTemp && !runoffPh && !runoffEc && !note) {
                 alert('Enter at least one measurement or note.');
                 return;
             }
 
             const vpdInfo = calculateVPD(temp, rh);
-            const nowIso = `${getTodayStr()}T12:00:00.000Z`;
+            const nowIso = buildTimestampForDate(dateVal);
             let count = 0;
 
             batchSelectedPlantIds.forEach(pId => {
@@ -1662,6 +2019,9 @@
                         dosage,
                         temp,
                         rh,
+                        waterTemp,
+                        runoffPh,
+                        runoffEc,
                         vpd: vpdInfo ? vpdInfo.val : '',
                         note
                     });
@@ -1671,9 +2031,146 @@
             });
 
             closeBatchMetricsModal();
+            renderDashboard();
             showDashboardToast(`✓ Logged metric to ${count} ${count === 1 ? 'plant' : 'plants'}`);
         }
 
+        /* --- Hash / Dry Sift Log --- */
+        function openHashModal(editIndex = null) {
+            const plant = plants.find(p => p.id === activePlantId);
+            if (!plant) return;
+
+            editingHashIndex = editIndex;
+            const titleEl = document.getElementById('hash-modal-title');
+            const btnEl = document.getElementById('btn-save-hash');
+
+            if (editIndex !== null && plant.hashLogs?.[editIndex]) {
+                const entry = plant.hashLogs[editIndex];
+                titleEl.textContent = '✏️ Edit Hash / Dry Sift';
+                btnEl.textContent = 'Update Hash';
+                document.getElementById('hash-date').value = extractLocalDateStr(entry.date) || getTodayStr();
+                document.getElementById('hash-method').value = entry.method || 'Dry Sift';
+                document.getElementById('hash-in').value = entry.weightIn || '';
+                document.getElementById('hash-out').value = entry.weightOut || '';
+                document.getElementById('hash-passes').value = entry.passes || '';
+                document.getElementById('hash-grades').value = entry.grades || '';
+                document.getElementById('hash-note').value = entry.note || '';
+            } else {
+                titleEl.textContent = '❄️ Log Hash / Dry Sift';
+                btnEl.textContent = 'Save Hash';
+                document.getElementById('hash-date').value = getTodayStr();
+                document.getElementById('hash-method').value = 'Dry Sift';
+                document.getElementById('hash-in').value = '';
+                document.getElementById('hash-out').value = '';
+                document.getElementById('hash-passes').value = '';
+                document.getElementById('hash-grades').value = '';
+                document.getElementById('hash-note').value = '';
+            }
+
+            updateLiveHashReturn();
+            document.getElementById('hash-modal').classList.remove('hidden');
+            pushModalHistory('hash-modal');
+        }
+
+        function closeHashModal() {
+            editingHashIndex = null;
+            document.getElementById('hash-modal').classList.add('hidden');
+            popModalHistoryIfActive('hash-modal');
+        }
+
+        function updateLiveHashReturn() {
+            const wIn = parseFloat(document.getElementById('hash-in').value) || 0;
+            const wOut = parseFloat(document.getElementById('hash-out').value) || 0;
+            const el = document.getElementById('hash-live-return');
+            if (wIn > 0 && wOut > 0) {
+                el.textContent = `${((wOut / wIn) * 100).toFixed(1)}% return`;
+            } else {
+                el.textContent = '-';
+            }
+        }
+
+        function saveHashLog() {
+            const plant = plants.find(p => p.id === activePlantId);
+            if (!plant) return;
+
+            const weightIn = parseFloat(document.getElementById('hash-in').value) || 0;
+            const weightOut = parseFloat(document.getElementById('hash-out').value) || 0;
+            if (weightIn <= 0 && weightOut <= 0) {
+                alert('Enter Input and Total Out weights.');
+                return;
+            }
+
+            if (!plant.hashLogs) plant.hashLogs = [];
+            const dateVal = document.getElementById('hash-date').value || getTodayStr();
+            const entry = {
+                date: buildTimestampForDate(dateVal),
+                method: document.getElementById('hash-method').value,
+                weightIn: weightIn || '',
+                weightOut: weightOut || '',
+                passes: document.getElementById('hash-passes').value.trim(),
+                grades: document.getElementById('hash-grades').value.trim(),
+                note: document.getElementById('hash-note').value.trim()
+            };
+
+            if (editingHashIndex !== null && plant.hashLogs[editingHashIndex]) {
+                plant.hashLogs[editingHashIndex] = entry;
+            } else {
+                plant.hashLogs.unshift(entry);
+            }
+
+            savePlantToDB(plant);
+            closeHashModal();
+            renderHashLogs();
+        }
+
+        function deleteHashLog(index) {
+            const plant = plants.find(p => p.id === activePlantId);
+            if (!plant?.hashLogs) return;
+            plant.hashLogs.splice(index, 1);
+            savePlantToDB(plant);
+            renderHashLogs();
+        }
+
+        function renderHashLogs() {
+            const plant = plants.find(p => p.id === activePlantId);
+            const container = document.getElementById('hash-logs-container');
+            if (!container) return;
+
+            if (!plant?.hashLogs?.length) {
+                container.innerHTML = `<div class="py-3 text-center text-xs text-slate-600 italic">No hash / dry sift runs logged yet.</div>`;
+                return;
+            }
+
+            container.innerHTML = plant.hashLogs.map((h, index) => {
+                const wIn = parseFloat(h.weightIn) || 0;
+                const wOut = parseFloat(h.weightOut) || 0;
+                const retPct = (wIn > 0 && wOut > 0) ? ((wOut / wIn) * 100).toFixed(1) : null;
+
+                return `
+                    <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-3 flex justify-between items-start text-xs gap-2">
+                        <div class="space-y-1.5 min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-slate-500 font-medium">${formatDate(h.date)}</span>
+                                <span class="bg-[#12151f] text-slate-200 border border-[#1e2336] px-2 py-0.5 rounded text-[10px] font-bold">${escapeHtml(h.method || 'Dry Sift')}</span>
+                                ${h.passes ? `<span class="text-slate-400 text-[11px]">• ${escapeHtml(h.passes)}</span>` : ''}
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-slate-300 font-semibold">${wIn}g → <strong class="text-white">${wOut}g</strong></span>
+                                ${retPct ? `<span class="bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded-md text-[10px] font-black">❄️ ${retPct}%</span>` : ''}
+                            </div>
+                            ${h.grades ? `<div class="text-[11px] text-cyan-200/90 font-medium">Grades: ${escapeHtml(h.grades)}</div>` : ''}
+                            ${h.note ? `<p class="text-xs text-slate-300">💬 ${escapeHtml(h.note)}</p>` : ''}
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="openHashModal(${index})" class="text-slate-400 hover:text-blue-400 text-xs" title="Edit">✏️</button>
+                            <button type="button" onclick="deleteHashLog(${index})" class="text-red-400 hover:text-red-300 text-xs" title="Delete">✕</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /* --- Rosin Press Log --- */
         function syncRosinFromPressLogs(plant) {
             if (!plant) return;
             const badge = document.getElementById('rosin-autosum-badge');
@@ -1702,11 +2199,12 @@
                 const entry = plant.pressLogs[editIndex];
                 titleEl.textContent = '✏️ Edit Rosin Press';
                 btnEl.textContent = 'Update Press';
-                document.getElementById('press-date').value = (entry.date || getTodayStr()).slice(0, 10);
+                document.getElementById('press-date').value = extractLocalDateStr(entry.date) || getTodayStr();
                 document.getElementById('press-material').value = entry.material || 'Flower';
                 document.getElementById('press-micron').value = entry.micron || '90µ';
                 document.getElementById('press-temp').value = entry.temp || '';
                 document.getElementById('press-time').value = entry.time || '';
+                document.getElementById('press-pressure').value = entry.pressure || '';
                 document.getElementById('press-in').value = entry.weightIn || '';
                 document.getElementById('press-out').value = entry.weightOut || '';
                 document.getElementById('press-note').value = entry.note || '';
@@ -1718,6 +2216,7 @@
                 document.getElementById('press-micron').value = '90µ';
                 document.getElementById('press-temp').value = '';
                 document.getElementById('press-time').value = '';
+                document.getElementById('press-pressure').value = '';
                 document.getElementById('press-in').value = '';
                 document.getElementById('press-out').value = '';
                 document.getElementById('press-note').value = '';
@@ -1759,11 +2258,12 @@
             if (!plant.pressLogs) plant.pressLogs = [];
             const dateVal = document.getElementById('press-date').value || getTodayStr();
             const entry = {
-                date: `${dateVal}T12:00:00.000Z`,
+                date: buildTimestampForDate(dateVal),
                 material: document.getElementById('press-material').value,
                 micron: document.getElementById('press-micron').value,
                 temp: document.getElementById('press-temp').value,
                 time: document.getElementById('press-time').value,
+                pressure: document.getElementById('press-pressure').value.trim(),
                 weightIn: weightIn || '',
                 weightOut: weightOut || '',
                 note: document.getElementById('press-note').value.trim()
@@ -1811,12 +2311,13 @@
                 const specs = [];
                 if (pr.temp) specs.push(`${escapeHtml(pr.temp)}°C`);
                 if (pr.time) specs.push(`${escapeHtml(pr.time)}s`);
+                if (pr.pressure) specs.push(escapeHtml(pr.pressure));
 
                 return `
                     <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-3 flex justify-between items-start text-xs gap-2">
                         <div class="space-y-1.5 min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="text-slate-500 font-medium">${formatDate(pr.date.slice(0, 10))}</span>
+                                <span class="text-slate-500 font-medium">${formatDate(pr.date)}</span>
                                 <span class="bg-[#12151f] text-slate-200 border border-[#1e2336] px-2 py-0.5 rounded text-[10px] font-bold">${escapeHtml(pr.material || 'Flower')}</span>
                                 <span class="bg-blue-500/15 text-blue-300 border border-blue-500/25 px-2 py-0.5 rounded text-[10px] font-bold">${escapeHtml(pr.micron || '90µ')}</span>
                                 ${specs.length > 0 ? `<span class="text-slate-400 text-[11px]">${specs.join(' • ')}</span>` : ''}
@@ -1836,6 +2337,178 @@
             }).join('');
         }
 
+        /* --- Export Strain Report Card (PNG) --- */
+        function closeStrainCardModal() {
+            document.getElementById('strain-card-modal').classList.add('hidden');
+            popModalHistoryIfActive('strain-card-modal');
+        }
+
+        function exportStrainCardPNG() {
+            const plant = plants.find(p => p.id === activePlantId);
+            if (!plant) return;
+
+            const canvas = document.createElement('canvas');
+            const W = 900;
+            const H = 1120;
+            canvas.width = W;
+            canvas.height = H;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            // Background
+            const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+            bgGrad.addColorStop(0, '#0b0c10');
+            bgGrad.addColorStop(1, '#12151f');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, W, H);
+
+            // Outer border
+            ctx.strokeStyle = '#2a324d';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(24, 24, W - 48, H - 48);
+
+            // Header brand
+            ctx.fillStyle = '#34d399';
+            ctx.font = '800 20px Inter, sans-serif';
+            ctx.fillText('TRICHOME TRACKER • STRAIN REPORT', 56, 76);
+
+            // Rating pill top-right
+            const ratingVal = plant.rating !== undefined ? Number(plant.rating).toFixed(1) : '8.0';
+            ctx.fillStyle = 'rgba(139, 92, 246, 0.22)';
+            ctx.fillRect(W - 210, 48, 154, 42);
+            ctx.fillStyle = '#d8b4fe';
+            ctx.font = '900 22px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`★ ${ratingVal} / 10`, W - 133, 76);
+            ctx.textAlign = 'left';
+
+            // Strain Name
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 46px Inter, sans-serif';
+            ctx.fillText(plant.strain.slice(0, 28), 56, 138);
+
+            // Breeder + Genetics + Type
+            const subParts = [];
+            if (plant.breeder) subParts.push(plant.breeder);
+            subParts.push(plant.type || 'Autoflower');
+            const daysTotal = plant.harvestedDate
+                ? calculateDayNumber(getGrowStartDate(plant), plant.harvestedDate)
+                : (plant.sproutedDate ? calculateDayNumber(plant.sproutedDate) : calculateDayNumber(plant.date));
+            subParts.push(`${daysTotal} Days (W${getWeekNumber(daysTotal)})`);
+
+            ctx.fillStyle = '#93c5fd';
+            ctx.font = '700 22px Inter, sans-serif';
+            ctx.fillText(subParts.join('  •  '), 56, 178);
+
+            if (plant.genetics) {
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '500 19px Inter, sans-serif';
+                ctx.fillText(`🧬 ${plant.genetics.slice(0, 56)}`, 56, 212);
+            }
+
+            const finalizeAndShow = () => {
+                const yStats = 690;
+                // Stats Box
+                ctx.fillStyle = '#090a0f';
+                ctx.fillRect(56, yStats, W - 112, 130);
+                ctx.strokeStyle = '#1e2336';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(56, yStats, W - 112, 130);
+
+                const dryVal = parseFloat(plant.yieldData?.dry) || 0;
+                const rosinVal = parseFloat(plant.yieldData?.rosin) || 0;
+                const rosinPct = getRosinReturnPct(plant);
+                const tri = plant.trichomes || { clear: 0, cloudy: 80, amber: 20 };
+
+                const cols = [
+                    { label: 'DRY YIELD', val: dryVal > 0 ? `${dryVal}g` : '-', color: '#34d399' },
+                    { label: 'ROSIN OUT', val: rosinVal > 0 ? `${rosinVal}g` : '-', color: '#fbbf24' },
+                    { label: 'ROSIN RETURN', val: rosinPct > 0 ? `${rosinPct.toFixed(1)}%` : '-', color: '#fbbf24' },
+                    { label: 'TRICHOMES', val: `${tri.cloudy}%C / ${tri.amber}%A`, color: '#60a5fa' }
+                ];
+
+                const colW = (W - 112) / cols.length;
+                cols.forEach((c, idx) => {
+                    const cx = 56 + colW * idx + colW / 2;
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = '700 15px Inter, sans-serif';
+                    ctx.fillText(c.label, cx, yStats + 44);
+                    ctx.fillStyle = c.color;
+                    ctx.font = '900 28px Inter, sans-serif';
+                    ctx.fillText(c.val, cx, yStats + 92);
+                });
+                ctx.textAlign = 'left';
+
+                // Sensory & Notes
+                const flavors = (plant.sensory?.flavors || []).join('  •  ');
+                const effects = (plant.sensory?.effects || []).join('  •  ');
+                ctx.fillStyle = '#cbd5e1';
+                ctx.font = '600 20px Inter, sans-serif';
+                ctx.fillText(flavors ? `Aroma: ${flavors.slice(0, 54)}` : 'Aroma: Not logged', 56, 875);
+
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '600 19px Inter, sans-serif';
+                ctx.fillText(effects ? `Effect: ${effects.slice(0, 56)}` : 'Effect: Not logged', 56, 915);
+
+                if (plant.sensory?.notes) {
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.font = 'italic 18px Inter, sans-serif';
+                    ctx.fillText(`"${plant.sensory.notes.slice(0, 68)}"`, 56, 960);
+                }
+
+                // Footer
+                ctx.fillStyle = '#475569';
+                ctx.font = '600 16px Inter, sans-serif';
+                ctx.fillText(`Planted: ${formatDate(plant.date)}${plant.harvestedDate ? `  •  Harvested: ${formatDate(plant.harvestedDate)}` : ''}`, 56, 1045);
+
+                const dataUrl = canvas.toDataURL('image/png');
+                document.getElementById('strain-card-preview-img').src = dataUrl;
+                const dlLink = document.getElementById('strain-card-download-link');
+                dlLink.href = dataUrl;
+                dlLink.download = `${plant.strain.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_report.png`;
+
+                document.getElementById('strain-card-modal').classList.remove('hidden');
+                pushModalHistory('strain-card-modal');
+            };
+
+            const thumb = getLatestPlantThumbnail(plant);
+            const imgBoxX = 56, imgBoxY = 240, imgBoxW = W - 112, imgBoxH = 420;
+            ctx.fillStyle = '#090a0f';
+            ctx.fillRect(imgBoxX, imgBoxY, imgBoxW, imgBoxH);
+            ctx.strokeStyle = '#1e2336';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(imgBoxX, imgBoxY, imgBoxW, imgBoxH);
+
+            if (thumb) {
+                const img = new Image();
+                img.onload = () => {
+                    const scale = Math.max(imgBoxW / img.width, imgBoxH / img.height);
+                    const drawW = img.width * scale;
+                    const drawH = img.height * scale;
+                    const offsetX = imgBoxX + (imgBoxW - drawW) / 2;
+                    const offsetY = imgBoxY + (imgBoxH - drawH) / 2;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.rect(imgBoxX, imgBoxY, imgBoxW, imgBoxH);
+                    ctx.clip();
+                    ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+                    ctx.restore();
+                    finalizeAndShow();
+                };
+                img.onerror = finalizeAndShow;
+                img.src = thumb;
+            } else {
+                ctx.fillStyle = '#475569';
+                ctx.font = '700 24px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('🌿 No Photo Captured Yet', W / 2, imgBoxY + imgBoxH / 2);
+                ctx.textAlign = 'left';
+                finalizeAndShow();
+            }
+        }
+
+        /* --- Compare Mode --- */
         function toggleCompareMode(forceState) {
             const nextState = forceState !== undefined ? forceState : !compareMode;
             compareMode = nextState;
@@ -1971,7 +2644,7 @@
                             <div class="font-bold text-white truncate">${escapeHtml(slot.strain)}</div>
                             <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
                                 <span class="text-blue-300 font-semibold">${escapeHtml(stageName)}</span>
-                                ${slot.date ? `<span>• ${formatDate(slot.date.slice(0, 10))}</span>` : ''}
+                                ${slot.date ? `<span>• ${formatDate(slot.date)}</span>` : ''}
                             </div>
                             ${slot.comment ? `<p class="text-[11px] text-slate-300 line-clamp-2 pt-0.5">💬 ${escapeHtml(slot.comment)}</p>` : ''}
                         </div>
@@ -1980,6 +2653,7 @@
             }).join('');
         }
 
+        /* --- Tag & Label Modal + Web NFC --- */
         function openNewPlantTagPrompt(plantId) {
             const plant = plants.find(p => p.id === String(plantId));
             if (!plant) return;
@@ -1988,11 +2662,6 @@
             document.getElementById('prompt-plant-type').textContent = `(${plant.type || 'Autoflower'})`;
             document.getElementById('new-plant-tag-prompt-modal').classList.remove('hidden');
             pushModalHistory('new-plant-tag-prompt-modal');
-        }
-
-        function closeNewPlantTagPrompt() {
-            document.getElementById('new-plant-tag-prompt-modal').classList.add('hidden');
-            popModalHistoryIfActive('new-plant-tag-prompt-modal');
         }
 
         function handleNewPlantTagChoice(choice) {
@@ -2268,6 +2937,7 @@
             }
         }
 
+        /* --- Sensory Editor --- */
         function renderSensoryEditor(plant) {
             const sensory = plant.sensory || { flavors: [], loudness: 3, effects: [], notes: '' };
 
@@ -2397,22 +3067,6 @@
             resEl.className = `font-bold ${vpdData.color}`;
         }
 
-        function applyMetricPreset(type) {
-            if (type === 'veg') {
-                document.getElementById('metric-ph').value = '5.8';
-                document.getElementById('metric-ec').value = '1.4';
-                document.getElementById('metric-note').value = 'Veg feed + Cal-Mag';
-            } else if (type === 'bloom') {
-                document.getElementById('metric-ph').value = '6.0';
-                document.getElementById('metric-ec').value = '1.8';
-                document.getElementById('metric-note').value = 'Bloom feed + PK';
-            } else if (type === 'flush') {
-                document.getElementById('metric-ph').value = '6.2';
-                document.getElementById('metric-ec').value = '0.1';
-                document.getElementById('metric-note').value = 'Pure RO water flush';
-            }
-        }
-
         function renderLockedRatingState(plant) {
             const savedVal = plant.rating !== undefined ? Number(plant.rating) : 8.0;
             tempRatingValue = savedVal;
@@ -2494,6 +3148,7 @@
             }
         }
 
+        /* --- IndexedDB & Backup --- */
         function initDB() {
             return new Promise((resolve) => {
                 if (navigator.storage && navigator.storage.persist) {
@@ -2573,8 +3228,8 @@
                 if (!existing) {
                     mergedMap.set(normalized.id, normalized);
                 } else {
-                    const existingScore = countPlantImages(existing) * 10 + existing.metrics.length + existing.curingLogs.length + existing.pressLogs.length;
-                    const newScore = countPlantImages(normalized) * 10 + normalized.metrics.length + normalized.curingLogs.length + normalized.pressLogs.length;
+                    const existingScore = countPlantImages(existing) * 10 + existing.metrics.length + existing.curingLogs.length + existing.pressLogs.length + existing.hashLogs.length;
+                    const newScore = countPlantImages(normalized) * 10 + normalized.metrics.length + normalized.curingLogs.length + normalized.pressLogs.length + normalized.hashLogs.length;
                     if (newScore >= existingScore) {
                         mergedMap.set(normalized.id, normalized);
                     }
@@ -2625,40 +3280,6 @@
                 store.delete(String(id));
             } catch (err) {}
             updateBackupBadge();
-        }
-
-        function parseLocalDate(dateInput) {
-            if (!dateInput) {
-                const now = new Date();
-                return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            }
-            if (dateInput instanceof Date) {
-                return new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate());
-            }
-            const str = String(dateInput).slice(0, 10);
-            const parts = str.split('-').map(Number);
-            if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
-                return new Date(parts[0], parts[1] - 1, parts[2]);
-            }
-            const fallback = new Date(dateInput);
-            return new Date(fallback.getFullYear(), fallback.getMonth(), fallback.getDate());
-        }
-
-        function calculateElapsedDays(startDate, endDate) {
-            const start = parseLocalDate(startDate);
-            const end = endDate ? parseLocalDate(endDate) : parseLocalDate(new Date());
-            const diffDays = Math.round((end - start) / (1000 * 60 * 60 * 24));
-            return diffDays >= 0 ? diffDays : 0;
-        }
-
-        function calculateDayNumber(startDate, endDate) {
-            return calculateElapsedDays(startDate, endDate) + 1;
-        }
-
-        function formatDate(dateString) {
-            if (!dateString) return "";
-            const parts = String(dateString).slice(0, 10).split('-');
-            return parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : dateString;
         }
 
         function escapeHtml(str) {
@@ -2748,6 +3369,8 @@
         }
 
         function renderDashboard() {
+            renderTentTelemetryCard();
+
             const container = document.getElementById('plants-container');
             const archiveContainer = document.getElementById('archive-container');
             const activeCountBadge = document.getElementById('active-count-badge');
@@ -2770,6 +3393,13 @@
                     const thumb = getLatestPlantThumbnail(plant);
                     const displayDate = isGerminating ? `Planted ${formatDate(plant.date)}` : `🌱 ${formatDate(plant.sproutedDate)}`;
 
+                    let waterBadgeHtml = '';
+                    if (!isGerminating && plant.lastWatered) {
+                        const wDays = calculateElapsedDays(plant.lastWatered);
+                        const wText = wDays === 0 ? 'Today' : `${wDays}d ago`;
+                        waterBadgeHtml = `<span class="bg-blue-500/10 text-blue-300 border border-blue-500/25 px-2 py-0.5 rounded-md text-[10px] font-semibold">💧 ${wText}</span>`;
+                    }
+
                     return `
                         <div onclick="openDetail('${plant.id}')" class="uis-card uis-card-hover rounded-2xl p-3 cursor-pointer transition shadow-xl flex items-center justify-between gap-2.5 group">
                             <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -2783,6 +3413,7 @@
                                         <span class="bg-[#090a0f] text-slate-300 border border-[#1e2336] px-2 py-0.5 rounded-md text-[10px] font-semibold">${escapeHtml(plant.type || 'Autoflower')}</span>
                                         ${isGerminating ? `<span class="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-md text-[10px] font-bold">🌱 Germinating</span>` : ''}
                                         <span class="bg-[#090a0f] text-slate-400 border border-[#1e2336] px-2 py-0.5 rounded-md text-[10px]">${displayDate}</span>
+                                        ${waterBadgeHtml}
                                         ${totalImages > 0 ? `<span class="bg-[#090a0f] text-slate-300 border border-[#1e2336] px-2 py-0.5 rounded-md text-[10px]">📸 ${totalImages}</span>` : ''}
                                     </div>
                                 </div>
@@ -2874,11 +3505,6 @@
             }
         }
 
-        function getTodayStr() {
-            const today = new Date();
-            return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-        }
-
         function addPlant(e) {
             e.preventDefault();
             const strain = document.getElementById('strain-input').value.trim();
@@ -2901,6 +3527,7 @@
                 metrics: [], 
                 curingLogs: [],
                 pressLogs: [],
+                hashLogs: [],
                 stages: {},
                 trichomes: { clear: 0, cloudy: 80, amber: 20 },
                 yieldData: { wet: '', dry: '', rosin: '' },
@@ -2917,12 +3544,87 @@
             openNewPlantTagPrompt(newPlant.id);
         }
 
+        /* --- Sprout & Watering Actions (Today or Custom Date) --- */
         function markSproutedToday() {
             const plant = plants.find(p => p.id === activePlantId);
             if (!plant) return;
             plant.sproutedDate = getTodayStr();
             savePlantToDB(plant);
             openDetail(plant.id, false, true);
+        }
+
+        function toggleSproutDatePicker() {
+            const drawer = document.getElementById('sprout-date-drawer');
+            if (!drawer) return;
+            const isHidden = drawer.classList.contains('hidden');
+            if (isHidden) {
+                document.getElementById('inline-sprout-date').value = getTodayStr();
+                drawer.classList.remove('hidden');
+            } else {
+                drawer.classList.add('hidden');
+            }
+        }
+
+        function saveCustomSproutDate() {
+            const plant = plants.find(p => p.id === activePlantId);
+            const dateVal = document.getElementById('inline-sprout-date').value;
+            if (!plant || !dateVal) return;
+            plant.sproutedDate = dateVal;
+            savePlantToDB(plant);
+            openDetail(plant.id, false, true);
+        }
+
+        function recordWatering() {
+            const plant = plants.find(p => p.id === activePlantId);
+            if (!plant) return;
+            plant.lastWatered = new Date().toISOString();
+            savePlantToDB(plant);
+            updateWaterWidget(plant);
+
+            const btn = document.getElementById('btn-water-quick');
+            if (btn) {
+                btn.classList.add('bg-emerald-600/30', 'text-emerald-300', 'border-emerald-500/40');
+                setTimeout(() => {
+                    btn.classList.remove('bg-emerald-600/30', 'text-emerald-300', 'border-emerald-500/40');
+                }, 1200);
+            }
+        }
+
+        function toggleWaterDatePicker() {
+            const drawer = document.getElementById('water-date-drawer');
+            const plant = plants.find(p => p.id === activePlantId);
+            if (!drawer) return;
+            const isHidden = drawer.classList.contains('hidden');
+            if (isHidden) {
+                document.getElementById('inline-water-date').value = plant?.lastWatered ? extractLocalDateStr(plant.lastWatered) : getTodayStr();
+                drawer.classList.remove('hidden');
+            } else {
+                drawer.classList.add('hidden');
+            }
+        }
+
+        function saveCustomWaterDate() {
+            const plant = plants.find(p => p.id === activePlantId);
+            const dateVal = document.getElementById('inline-water-date').value;
+            if (!plant || !dateVal) return;
+            plant.lastWatered = buildTimestampForDate(dateVal);
+            savePlantToDB(plant);
+            updateWaterWidget(plant);
+            document.getElementById('water-date-drawer').classList.add('hidden');
+        }
+
+        function updateWaterWidget(plant) {
+            const label = document.getElementById('water-days-ago');
+            const btnText = document.getElementById('water-btn-text');
+            if (!plant.lastWatered) {
+                if (label) label.innerText = "Never";
+                if (btnText) btnText.innerText = "Water";
+                return;
+            }
+            const daysAgo = calculateElapsedDays(plant.lastWatered);
+            const statusText = daysAgo === 0 ? "Today" : (daysAgo === 1 ? "1d ago" : `${daysAgo}d ago`);
+            if (label) label.innerText = statusText;
+            if (btnText) btnText.innerText = daysAgo === 0 ? "Watered ✓" : "Water";
         }
 
         function growAgain() {
@@ -2943,6 +3645,7 @@
                 metrics: [],
                 curingLogs: [],
                 pressLogs: [],
+                hashLogs: [],
                 stages: {},
                 trichomes: { clear: 0, cloudy: 80, amber: 20 },
                 yieldData: { wet: '', dry: '', rosin: '' },
@@ -2953,36 +3656,6 @@
             savePlantToDB(clonedRun);
             openDetail(clonedRun.id);
             openNewPlantTagPrompt(clonedRun.id);
-        }
-
-        function recordWatering() {
-            const plant = plants.find(p => p.id === activePlantId);
-            if (!plant) return;
-            plant.lastWatered = `${getTodayStr()}T12:00:00.000Z`;
-            savePlantToDB(plant);
-            updateWaterWidget(plant);
-
-            const btn = document.getElementById('btn-water-quick');
-            if (btn) {
-                btn.classList.add('bg-emerald-600/30', 'text-emerald-300', 'border-emerald-500/40');
-                setTimeout(() => {
-                    btn.classList.remove('bg-emerald-600/30', 'text-emerald-300', 'border-emerald-500/40');
-                }, 1200);
-            }
-        }
-
-        function updateWaterWidget(plant) {
-            const label = document.getElementById('water-days-ago');
-            const btnText = document.getElementById('water-btn-text');
-            if (!plant.lastWatered) {
-                if (label) label.innerText = "Never";
-                if (btnText) btnText.innerText = "Water";
-                return;
-            }
-            const daysAgo = calculateElapsedDays(plant.lastWatered.slice(0,10));
-            const statusText = daysAgo === 0 ? "Today" : (daysAgo === 1 ? "1d ago" : `${daysAgo}d ago`);
-            if (label) label.innerText = statusText;
-            if (btnText) btnText.innerText = daysAgo === 0 ? "Watered ✓" : "Water";
         }
 
         function updateTabBadges(plant) {
@@ -3005,6 +3678,8 @@
 
             closePlantActionsMenu();
             hideAllModalsDOM();
+            document.getElementById('sprout-date-drawer').classList.add('hidden');
+            document.getElementById('water-date-drawer').classList.add('hidden');
 
             if (!fromPopState) {
                 try {
@@ -3061,6 +3736,7 @@
             document.getElementById('calc-dry').value = plant.yieldData?.dry ?? '';
             document.getElementById('calc-rosin').value = plant.yieldData?.rosin ?? '';
             syncRosinFromPressLogs(plant);
+            renderHashLogs();
             renderPressLogs();
 
             renderSensoryEditor(plant);
@@ -3154,6 +3830,7 @@
             renderDetail();
         }
 
+        /* --- Curing Logs --- */
         function openCuringModal(editIndex = null) {
             const plant = plants.find(p => p.id === activePlantId);
             editingCuringIndex = editIndex;
@@ -3164,7 +3841,7 @@
                 const c = plant.curingLogs[editIndex];
                 titleEl.textContent = '✏️ Edit Curing Log';
                 btnEl.textContent = 'Update';
-                document.getElementById('curing-date').value = (c.date || getTodayStr()).slice(0, 10);
+                document.getElementById('curing-date').value = extractLocalDateStr(c.date) || getTodayStr();
                 document.getElementById('curing-rh').value = c.rh || '';
                 document.getElementById('curing-note').value = c.note || '';
             } else {
@@ -3190,7 +3867,7 @@
 
             const dateVal = document.getElementById('curing-date').value || getTodayStr();
             const entry = {
-                date: `${dateVal}T12:00:00.000Z`,
+                date: buildTimestampForDate(dateVal),
                 rh: document.getElementById('curing-rh').value,
                 note: document.getElementById('curing-note').value.trim()
             };
@@ -3217,7 +3894,7 @@
                 <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-3 flex justify-between items-start text-xs gap-2">
                     <div class="space-y-1 min-w-0 flex-1">
                         <div class="flex items-center gap-2">
-                            <span class="text-slate-400 font-medium">${formatDate(c.date.slice(0,10))}</span>
+                            <span class="text-slate-400 font-medium">${formatDate(c.date)}</span>
                             <span class="text-amber-400 font-bold">RH: ${escapeHtml(c.rh)}%</span>
                         </div>
                         ${c.note ? `<p class="text-xs text-slate-300">💬 ${escapeHtml(c.note)}</p>` : ''}
@@ -3239,6 +3916,7 @@
             }
         }
 
+        /* --- Single Plant Metrics --- */
         function toggleExtraMetricPlant(id) {
             const strId = String(id);
             if (extraMetricSelectedPlantIds.has(strId)) {
@@ -3276,6 +3954,7 @@
             const plant = plants.find(p => p.id === activePlantId);
             editingMetricIndex = editIndex;
             extraMetricSelectedPlantIds.clear();
+            renderFeedPresets('single');
 
             const titleEl = document.getElementById('metrics-modal-title');
             const btnEl = document.getElementById('btn-save-metric');
@@ -3284,17 +3963,20 @@
                 const m = plant.metrics[editIndex];
                 titleEl.textContent = '✏️ Edit Metric';
                 btnEl.textContent = 'Update Metric';
-                document.getElementById('metric-date').value = (m.date || getTodayStr()).slice(0, 10);
+                document.getElementById('metric-date').value = extractLocalDateStr(m.date) || getTodayStr();
                 document.getElementById('metric-ph').value = m.ph || '';
                 document.getElementById('metric-ec').value = m.ec || '';
                 document.getElementById('metric-dosage').value = m.dosage || '';
                 document.getElementById('metric-temp').value = m.temp || '';
                 document.getElementById('metric-rh').value = m.rh || '';
+                document.getElementById('metric-water-temp').value = m.waterTemp || '';
+                document.getElementById('metric-runoff-ph').value = m.runoffPh || '';
+                document.getElementById('metric-runoff-ec').value = m.runoffEc || '';
                 document.getElementById('metric-note').value = m.note || '';
             } else {
                 titleEl.textContent = 'Add Environment / Nutrient Metric';
                 btnEl.textContent = 'Save Metric';
-                ['metric-ph', 'metric-ec', 'metric-dosage', 'metric-temp', 'metric-rh', 'metric-note'].forEach(id => document.getElementById(id).value = '');
+                ['metric-ph', 'metric-ec', 'metric-dosage', 'metric-temp', 'metric-rh', 'metric-water-temp', 'metric-runoff-ph', 'metric-runoff-ec', 'metric-note'].forEach(id => document.getElementById(id).value = '');
                 document.getElementById('metric-date').value = getTodayStr();
             }
 
@@ -3320,12 +4002,15 @@
             const dateVal = document.getElementById('metric-date').value || getTodayStr();
 
             const entry = {
-                date: `${dateVal}T12:00:00.000Z`,
+                date: buildTimestampForDate(dateVal),
                 ph: document.getElementById('metric-ph').value,
                 ec: document.getElementById('metric-ec').value,
                 dosage: document.getElementById('metric-dosage').value.trim(),
                 temp: tempVal,
                 rh: rhVal,
+                waterTemp: document.getElementById('metric-water-temp').value,
+                runoffPh: document.getElementById('metric-runoff-ph').value,
+                runoffEc: document.getElementById('metric-runoff-ec').value,
                 vpd: vpdInfo ? vpdInfo.val : '',
                 note: document.getElementById('metric-note').value.trim()
             };
@@ -3362,6 +4047,7 @@
                 if (m.ph) parts.push(`pH <span class="text-white font-bold">${escapeHtml(m.ph)}</span>`);
                 if (m.ec) parts.push(`EC <span class="text-white font-bold">${escapeHtml(m.ec)}</span>`);
                 if (m.dosage) parts.push(`Dose <span class="text-blue-300 font-bold">${escapeHtml(m.dosage)}</span>`);
+                if (m.waterTemp) parts.push(`💧 <span class="text-cyan-300 font-bold">${escapeHtml(m.waterTemp)}°C</span>`);
                 if (m.temp) parts.push(`<span class="text-white font-bold">${escapeHtml(m.temp)}°C</span>`);
                 if (m.rh) parts.push(`<span class="text-white font-bold">${escapeHtml(m.rh)}%</span>`);
                 
@@ -3370,13 +4056,18 @@
                     parts.push(`VPD <span class="text-emerald-400 font-bold">${escapeHtml(computedVpd)}</span>`);
                 }
 
+                const runoffParts = [];
+                if (m.runoffPh) runoffParts.push(`pH ${escapeHtml(m.runoffPh)}`);
+                if (m.runoffEc) runoffParts.push(`EC ${escapeHtml(m.runoffEc)}`);
+
                 return `
                     <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-3 flex justify-between items-start text-xs gap-2">
                         <div class="space-y-1 min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2 text-slate-300">
-                                <span class="text-slate-500 font-medium">${formatDate(m.date.slice(0,10))}</span>
-                                ${parts.length > 0 ? `<span>•</span><span>${parts.join(' • ')}</span>` : ''}
+                                <span class="text-slate-500 font-medium">${formatDate(m.date)}</span>
+                                ${parts.length > 0 ? `<span class="text-slate-600">•</span><span>${parts.join(' • ')}</span>` : ''}
                             </div>
+                            ${runoffParts.length > 0 ? `<div class="text-[11px] text-amber-300/90 font-semibold">Runoff: ${runoffParts.join(' • ')}</div>` : ''}
                             ${m.note ? `<p class="text-xs text-slate-300">💬 ${escapeHtml(m.note)}</p>` : ''}
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
@@ -3387,7 +4078,6 @@
                 `;
             }).join('');
         }
-
         function deleteMetric(index) {
             const plant = plants.find(p => p.id === activePlantId);
             if (plant?.metrics) {
@@ -3399,425 +4089,21 @@
         }
 
         function confirmHarvest() {
-            if (confirm("Mark this plant as harvested today and move to archive?")) {
-                const plant = plants.find(p => p.id === activePlantId);
-                if (plant) {
-                    if (!plant.sproutedDate) plant.sproutedDate = plant.date;
-                    plant.harvestedDate = getTodayStr();
-                    savePlantToDB(plant);
-                    openDetail(plant.id, false, true);
-                }
+            const plant = plants.find(p => p.id === activePlantId);
+            if (plant && confirm("Mark this plant as harvested and move to Archive?")) {
+                plant.harvestedDate = getTodayStr();
+                savePlantToDB(plant);
+                openDetail(activePlantId, false, true);
             }
         }
-
         function unharvestPlant() {
-            if (confirm("Move this plant back to active grows?")) {
-                const plant = plants.find(p => p.id === activePlantId);
-                if (plant) {
-                    plant.harvestedDate = null;
-                    savePlantToDB(plant);
-                    openDetail(plant.id, false, true);
-                }
-            }
-        }
-
-        function goHome(fromPopState = false) {
-            activePlantId = null;
-            isChainedTagFlow = false;
-            compareMode = false;
-            compareSelection = [];
-            closePlantActionsMenu();
-            hideAllModalsDOM();
-
-            if (!fromPopState) {
-                try {
-                    if (history.state?.view === 'detail' && (history.state?.depth || 0) > 0) {
-                        history.back();
-                        return;
-                    } else {
-                        history.replaceState({ view: 'dashboard', depth: 0 }, '', window.location.pathname + window.location.search);
-                    }
-                } catch (_) {}
-            }
-
-            document.getElementById('view-detail').classList.add('hidden');
-            document.getElementById('view-dashboard').classList.remove('hidden');
-            renderDashboard();
-        }
-
-        function getPhotoAgeBadgeText(plant, itemDateStr) {
-            if (!itemDateStr) return null;
-            const dateOnly = itemDateStr.slice(0, 10);
-            if (!plant.sproutedDate || dateOnly < plant.sproutedDate) {
-                const gDay = calculateDayNumber(plant.date, dateOnly);
-                return `Germ • D${gDay}`;
-            }
-            const pDay = calculateDayNumber(plant.sproutedDate, dateOnly);
-            const pWeek = getWeekNumber(pDay);
-            return `Day ${pDay} • W${pWeek}`;
-        }
-
-        function renderDetail() {
-            const currentPlant = plants.find(p => p.id === activePlantId);
-            if (!currentPlant) return goHome();
-
-            document.getElementById('detail-strain').innerText = currentPlant.strain;
-            document.getElementById('detail-date').innerText = formatDate(currentPlant.date);
-            if (!currentPlant.stages) currentPlant.stages = {};
-
-            const totalImages = countPlantImages(currentPlant);
-            document.getElementById('gallery-total-badge').textContent = totalImages;
-
-            const totalAllPlantsPhotos = plants.reduce((acc, p) => acc + countPlantImages(p), 0);
-            const compareBtn = document.getElementById('btn-toggle-compare');
-            if (compareBtn) {
-                compareBtn.classList.toggle('hidden', totalAllPlantsPhotos < 2);
-            }
-
-            const galleryPlant = (compareMode && compareSourcePlantId)
-                ? (plants.find(p => p.id === compareSourcePlantId) || currentPlant)
-                : currentPlant;
-            if (!galleryPlant.stages) galleryPlant.stages = {};
-            const galleryTotalImages = countPlantImages(galleryPlant);
-
-            const filterContainer = document.getElementById('gallery-filter-pills');
-            const filterKeys = ['all', ...stageKeys];
-            filterContainer.innerHTML = filterKeys.map(key => {
-                const count = key === 'all' ? galleryTotalImages : (galleryPlant.stages[key]?.length || 0);
-                const label = key === 'all' ? 'All' : shortCategories[key];
-                const isSelected = currentCategory === key;
-                const cls = isSelected
-                    ? 'bg-blue-600 text-white border-blue-500 shadow-sm'
-                    : 'bg-[#090a0f] text-slate-400 border-[#1e2336] hover:text-slate-200 hover:border-slate-600';
-                return `
-                    <button type="button" onclick="switchCategory('${key}')" class="border px-2.5 py-1 rounded-lg text-[11px] font-semibold transition flex items-center gap-1.5 ${cls}">
-                        <span>${label}</span>
-                        <span class="text-[10px] ${isSelected ? 'text-blue-100' : 'text-slate-500'}">${count}</span>
-                    </button>
-                `;
-            }).join('');
-
-            let displayItems = [];
-            if (currentCategory === 'all') {
-                stageKeys.forEach(sk => {
-                    const arr = galleryPlant.stages[sk] || [];
-                    arr.forEach((item, idx) => {
-                        displayItems.push({ ...item, stageKey: sk, stageIndex: idx });
-                    });
-                });
-                displayItems.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-            } else {
-                const arr = galleryPlant.stages[currentCategory] || [];
-                displayItems = arr.map((item, idx) => ({ ...item, stageKey: currentCategory, stageIndex: idx }));
-            }
-
-            const container = document.getElementById('category-grid');
-            if (displayItems.length === 0) {
-                container.className = '';
-                container.innerHTML = `
-                    <div onclick="openSourceModal()" class="bg-[#090a0f] hover:bg-[#0f121b] border border-dashed border-[#242b42] rounded-xl py-8 px-4 text-center space-y-1.5 cursor-pointer transition">
-                        <div class="text-2xl">📷</div>
-                        <p class="text-xs text-slate-300 font-semibold">No photos ${currentCategory === 'all' ? 'yet' : `in ${categories[currentCategory]}`}</p>
-                        <p class="text-[11px] text-slate-500">Tap here or "+ Add Photo" to capture visual progress.</p>
-                    </div>
-                `;
-                return;
-            }
-
-            const isSingle = displayItems.length === 1;
-            container.className = isSingle ? 'grid grid-cols-1 gap-2.5' : 'grid grid-cols-2 gap-2';
-            const aspectClass = isSingle ? 'aspect-[16/10]' : 'aspect-square';
-
-            container.innerHTML = displayItems.map(item => {
-                const ageBadge = getPhotoAgeBadgeText(galleryPlant, item.date);
-                const stageBadge = shortCategories[item.stageKey] || item.stageKey;
-                const selIdx = compareMode
-                    ? compareSelection.findIndex(s => s.plantId === galleryPlant.id && s.stageKey === item.stageKey && s.index === item.stageIndex)
-                    : -1;
-                const borderClass = selIdx === 0
-                    ? 'border-2 border-blue-500 ring-2 ring-blue-500/40'
-                    : (selIdx === 1 ? 'border-2 border-purple-500 ring-2 ring-purple-500/40' : 'border border-[#1e2336]');
-
-                const clickHandler = compareMode
-                    ? `handleComparePhotoClick('${galleryPlant.id}', '${item.stageKey}', ${item.stageIndex})`
-                    : `openLightbox('${item.stageKey}', ${item.stageIndex})`;
-
-                return `
-                    <div class="relative ${aspectClass} rounded-xl overflow-hidden ${borderClass} bg-[#090a0f] cursor-pointer group shadow-md" onclick="${clickHandler}">
-                        <img src="${item.image}" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
-                        
-                        <div class="absolute top-2 left-2 flex flex-wrap items-center gap-1 max-w-[78%]">
-                            ${selIdx !== -1 ? `<span class="${selIdx === 0 ? 'bg-blue-600' : 'bg-purple-600'} text-white px-2 py-0.5 rounded-md text-[10px] font-black shadow">Photo ${selIdx === 0 ? 'A' : 'B'}</span>` : ''}
-                            <span class="bg-blue-600/90 backdrop-blur-sm text-white px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider shadow">${stageBadge}</span>
-                            ${ageBadge ? `<span class="bg-black/75 backdrop-blur-sm text-slate-100 border border-white/10 px-1.5 py-0.5 rounded-md text-[9px] font-bold">${ageBadge}</span>` : ''}
-                        </div>
-
-                        ${!compareMode ? `<button onclick="event.stopPropagation(); confirmDeleteItem('${item.stageKey}', ${item.stageIndex})" class="absolute top-2 right-2 bg-black/65 hover:bg-red-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-[11px] transition">✕</button>` : ''}
-
-                        ${item.comment ? `
-                            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent p-2.5 pt-6 pointer-events-none">
-                                <p class="text-[11px] text-slate-100 line-clamp-2 leading-snug drop-shadow">${escapeHtml(item.comment)}</p>
-                            </div>
-                        ` : ''}
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function openLightbox(stageKey, index) {
             const plant = plants.find(p => p.id === activePlantId);
-            const item = plant?.stages?.[stageKey]?.[index];
-            if (!item) return;
-
-            lightboxStageKey = stageKey;
-            lightboxIndex = index;
-
-            refreshLightboxDisplay();
-            toggleLightboxEdit(false);
-            document.getElementById('lightbox-modal').classList.remove('hidden');
-            pushModalHistory('lightbox-modal');
-        }
-
-        function refreshLightboxDisplay() {
-            const plant = plants.find(p => p.id === activePlantId);
-            const item = plant?.stages?.[lightboxStageKey]?.[lightboxIndex];
-            if (!plant || !item) return;
-
-            document.getElementById('lightbox-img').src = item.image;
-            const stageName = categories[lightboxStageKey] || lightboxStageKey;
-            let metaAge = '';
-            if (item.date) {
-                const dateOnly = item.date.slice(0, 10);
-                if (!plant.sproutedDate || dateOnly < plant.sproutedDate) {
-                    metaAge = ` • Germinating (Day ${calculateDayNumber(plant.date, dateOnly)})`;
-                } else {
-                    const pDay = calculateDayNumber(plant.sproutedDate, dateOnly);
-                    metaAge = ` • Day ${pDay} (Week ${getWeekNumber(pDay)})`;
-                }
-            }
-            document.getElementById('lightbox-meta').textContent = `${stageName}${metaAge}`;
-
-            const commentEl = document.getElementById('lightbox-comment');
-            if (item.comment && item.comment.trim() !== "") {
-                commentEl.textContent = item.comment;
-                commentEl.classList.remove('hidden');
-            } else {
-                commentEl.classList.add('hidden');
+            if (plant && confirm("Move this plant back to Active Grows?")) {
+                plant.harvestedDate = null;
+                savePlantToDB(plant);
+                openDetail(activePlantId, false, true);
             }
         }
-
-        function toggleLightboxEdit(forceState) {
-            const panel = document.getElementById('lightbox-edit-panel');
-            if (!panel) return;
-            const shouldOpen = forceState !== undefined ? forceState : panel.classList.contains('hidden');
-            if (shouldOpen) {
-                const plant = plants.find(p => p.id === activePlantId);
-                const item = plant?.stages?.[lightboxStageKey]?.[lightboxIndex];
-                if (!item) return;
-                document.getElementById('lightbox-edit-stage').value = lightboxStageKey;
-                document.getElementById('lightbox-edit-date').value = (item.date || getTodayStr()).slice(0, 10);
-                document.getElementById('lightbox-edit-comment').value = item.comment || '';
-                panel.classList.remove('hidden');
-            } else {
-                panel.classList.add('hidden');
-            }
-        }
-
-        function saveLightboxEdit() {
-            const plant = plants.find(p => p.id === activePlantId);
-            const item = plant?.stages?.[lightboxStageKey]?.[lightboxIndex];
-            if (!plant || !item) return;
-
-            const newStage = document.getElementById('lightbox-edit-stage').value;
-            const newDateOnly = document.getElementById('lightbox-edit-date').value || getTodayStr();
-            const newComment = document.getElementById('lightbox-edit-comment').value.trim();
-
-            const oldDateOnly = (item.date || '').slice(0, 10);
-            if (newDateOnly !== oldDateOnly) {
-                item.date = `${newDateOnly}T12:00:00.000Z`;
-            }
-            item.comment = newComment;
-
-            if (newStage !== lightboxStageKey) {
-                plant.stages[lightboxStageKey].splice(lightboxIndex, 1);
-                if (!plant.stages[newStage]) plant.stages[newStage] = [];
-                plant.stages[newStage].push(item);
-                lightboxStageKey = newStage;
-                lightboxIndex = plant.stages[newStage].length - 1;
-            }
-
-            savePlantToDB(plant);
-            toggleLightboxEdit(false);
-            refreshLightboxDisplay();
-            renderDetail();
-        }
-
-        function closeLightbox() {
-            toggleLightboxEdit(false);
-            document.getElementById('lightbox-modal').classList.add('hidden');
-            popModalHistoryIfActive('lightbox-modal');
-        }
-
-        function selectUploadStage(stageKey) {
-            activeStageKey = stageKey;
-            renderUploadStageSelector();
-        }
-
-        function renderUploadStageSelector() {
-            const container = document.getElementById('upload-stage-selector');
-            if (!container) return;
-            container.innerHTML = stageKeys.map(sk => {
-                const isSelected = activeStageKey === sk;
-                const cls = isSelected
-                    ? 'bg-blue-600/25 text-blue-300 border-blue-500/60 font-bold'
-                    : 'bg-[#090a0f] text-slate-400 border-[#1e2336] hover:text-slate-200 font-medium';
-                return `<button type="button" onclick="selectUploadStage('${sk}')" class="border rounded-xl py-2 px-2.5 text-xs transition ${cls}">${categories[sk]}</button>`;
-            }).join('');
-        }
-
-        function openSourceModal(preferredStage = null) {
-            const plant = plants.find(p => p.id === activePlantId);
-            if (!plant) return;
-
-            if (preferredStage && stageKeys.includes(preferredStage)) {
-                activeStageKey = preferredStage;
-            } else if (currentCategory !== 'all' && stageKeys.includes(currentCategory)) {
-                activeStageKey = currentCategory;
-            } else if (plant.harvestedDate) {
-                activeStageKey = 'cured';
-            } else if (!plant.sproutedDate) {
-                activeStageKey = 'veg';
-            } else {
-                const age = calculateDayNumber(plant.sproutedDate);
-                activeStageKey = age > 28 ? 'flower' : 'veg';
-            }
-
-            renderUploadStageSelector();
-            document.getElementById('source-modal').classList.remove('hidden');
-            pushModalHistory('source-modal');
-        }
-
-        function closeSourceModal() {
-            document.getElementById('source-modal').classList.add('hidden');
-            popModalHistoryIfActive('source-modal');
-        }
-
-        function triggerFileCapture(type) {
-            document.getElementById('source-modal').classList.add('hidden');
-            document.getElementById(type === 'camera' ? 'hidden-camera-input' : 'hidden-file-input').click();
-        }
-
-        function compressImageFile(file) {
-            return new Promise((resolve) => {
-                const objectUrl = URL.createObjectURL(file);
-                const img = new Image();
-                img.onload = function() {
-                    try {
-                        const canvas = document.createElement('canvas');
-                        let w = img.width, h = img.height, max = 1200;
-                        if (w > h && w > max) { h = Math.round(h * (max / w)); w = max; }
-                        else if (h > max) { w = Math.round(w * (max / h)); h = max; }
-                        canvas.width = w;
-                        canvas.height = h;
-                        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                        const compressed = canvas.toDataURL('image/jpeg', 0.85);
-                        URL.revokeObjectURL(objectUrl);
-                        resolve(compressed);
-                    } catch (_) {
-                        URL.revokeObjectURL(objectUrl);
-                        resolve(null);
-                    }
-                };
-                img.onerror = () => {
-                    URL.revokeObjectURL(objectUrl);
-                    resolve(null);
-                };
-                img.src = objectUrl;
-            });
-        }
-
-        async function handleImageSelected(event) {
-            const files = event.target.files;
-            if (!files || files.length === 0 || !activePlantId || !activeStageKey) {
-                popModalHistoryIfActive('source-modal');
-                return;
-            }
-
-            pendingImagesData = [];
-            const fileArray = Array.from(files);
-
-            for (const file of fileArray) {
-                const compressed = await compressImageFile(file);
-                if (compressed) pendingImagesData.push(compressed);
-            }
-
-            event.target.value = '';
-
-            if (pendingImagesData.length > 0) {
-                document.getElementById('feedback-preview-img').src = pendingImagesData[0];
-                document.getElementById('comment-input').value = "";
-                const countBadge = document.getElementById('feedback-count-badge');
-                if (pendingImagesData.length > 1) {
-                    countBadge.textContent = `${pendingImagesData.length} images • ${categories[activeStageKey]}`;
-                    countBadge.classList.remove('hidden');
-                } else {
-                    countBadge.textContent = categories[activeStageKey];
-                    countBadge.classList.remove('hidden');
-                }
-                document.getElementById('feedback-modal').classList.remove('hidden');
-                try {
-                    const currentDepth = typeof history.state?.depth === 'number' ? history.state.depth : 2;
-                    const baseState = history.state && typeof history.state === 'object' ? { ...history.state } : { view: 'detail', plantId: activePlantId };
-                    history.replaceState({ ...baseState, modal: 'feedback-modal', depth: currentDepth }, '', window.location.hash);
-                } catch (_) {}
-            } else {
-                popModalHistoryIfActive('source-modal');
-            }
-        }
-
-        function closeFeedbackModal() {
-            pendingImagesData = [];
-            document.getElementById('feedback-modal').classList.add('hidden');
-            popModalHistoryIfActive('feedback-modal');
-        }
-
-        function saveFeedbackAndImage() {
-            if (pendingImagesData.length === 0 || !activePlantId || !activeStageKey) return;
-            const plant = plants.find(p => p.id === activePlantId);
-            if (plant) {
-                if (!plant.stages) plant.stages = {};
-                if (!plant.stages[activeStageKey]) plant.stages[activeStageKey] = [];
-                
-                const commonComment = document.getElementById('comment-input').value.trim();
-                const now = `${getTodayStr()}T12:00:00.000Z`;
-
-                pendingImagesData.forEach(imgData => {
-                    plant.stages[activeStageKey].push({ 
-                        image: imgData, 
-                        comment: commonComment, 
-                        date: now
-                    });
-                });
-
-                savePlantToDB(plant); 
-                renderDetail();
-            }
-            closeFeedbackModal();
-        }
-
-        function confirmDeleteItem(stageKey, index) {
-            if (confirm("Are you sure you want to delete this image?")) {
-                const plant = plants.find(p => p.id === activePlantId);
-                if (plant?.stages?.[stageKey]) {
-                    plant.stages[stageKey].splice(index, 1);
-                    compareSelection = [];
-                    updateCompareBarUI();
-                    savePlantToDB(plant);
-                    renderDetail();
-                }
-            }
-        }
-
         function openEditModal() {
             const plant = plants.find(p => p.id === activePlantId);
             if (!plant) return;
@@ -3830,112 +4116,497 @@
             document.getElementById('edit-modal').classList.remove('hidden');
             pushModalHistory('edit-modal');
         }
-
         function closeEditModal() {
             document.getElementById('edit-modal').classList.add('hidden');
             popModalHistoryIfActive('edit-modal');
         }
-
         function saveEditedPlant() {
             const plant = plants.find(p => p.id === activePlantId);
             if (!plant) return;
-            plant.strain = document.getElementById('edit-strain-input').value.trim();
-            plant.breeder = document.getElementById('edit-breeder-input').value.trim();
-            plant.genetics = document.getElementById('edit-genetics-input').value.trim();
-            plant.type = document.getElementById('edit-type-input').value;
-            plant.date = document.getElementById('edit-date-input').value;
-            const sproutedVal = document.getElementById('edit-sprouted-input').value;
-            plant.sproutedDate = sproutedVal ? sproutedVal : null;
-            savePlantToDB(plant);
-            document.getElementById('edit-modal').classList.add('hidden');
-            openDetail(plant.id, false, true);
-        }
+            const ns = document.getElementById('edit-strain-input').value.trim();
+            const nb = document.getElementById('edit-breeder-input').value.trim();
+            const ng = document.getElementById('edit-genetics-input').value.trim();
+            const nt = document.getElementById('edit-type-input').value;
+            const nd = document.getElementById('edit-date-input').value;
+            const nsp = document.getElementById('edit-sprouted-input').value;
 
+            if (ns && nd) {
+                plant.strain = ns;
+                plant.breeder = nb;
+                plant.genetics = ng;
+                plant.type = nt;
+                plant.date = nd;
+                plant.sproutedDate = nsp ? nsp : null;
+                savePlantToDB(plant);
+                closeEditModal();
+                openDetail(activePlantId, false, true);
+            }
+        }
         function confirmDeletePlant() {
             if (confirm("Are you sure you want to permanently delete this plant?")) {
-                const idToDelete = activePlantId;
-                plants = plants.filter(p => p.id !== idToDelete);
-                deletePlantFromDB(idToDelete);
+                const deletedId = activePlantId;
+                plants = plants.filter(p => p.id !== deletedId);
+                deletePlantFromDB(deletedId);
                 goHome();
             }
         }
 
+        function setUploadStage(stageKey) {
+            activeStageKey = stageKey;
+            renderUploadStageButtons();
+        }
+
+        function renderUploadStageButtons() {
+            const container = document.getElementById('upload-stage-selector');
+            if (!container) return;
+            container.innerHTML = stageKeys.map(sk => {
+                const isSelected = activeStageKey === sk;
+                const cls = isSelected
+                    ? 'bg-blue-600 text-white border-blue-400 font-bold shadow-sm'
+                    : 'bg-[#090a0f] text-slate-400 border-[#1e2336] hover:text-slate-200 font-semibold';
+                return `<button type="button" onclick="setUploadStage('${sk}')" class="border py-2 px-2 rounded-xl text-xs transition ${cls}">${shortCategories[sk]}</button>`;
+            }).join('');
+        }
+
+        function openSourceModal(preferredStage = null) {
+            if (preferredStage && stageKeys.includes(preferredStage)) {
+                activeStageKey = preferredStage;
+            } else if (currentCategory && currentCategory !== 'all' && stageKeys.includes(currentCategory)) {
+                activeStageKey = currentCategory;
+            } else {
+                const plant = plants.find(p => p.id === activePlantId);
+                if (plant?.harvestedDate) {
+                    activeStageKey = 'cured';
+                } else {
+                    const growDays = plant ? calculateDayNumber(getGrowStartDate(plant)) : 1;
+                    activeStageKey = growDays >= 28 ? 'flower' : 'veg';
+                }
+            }
+            renderUploadStageButtons();
+            document.getElementById('source-modal').classList.remove('hidden');
+            pushModalHistory('source-modal');
+        }
+
+        function closeSourceModal() {
+            document.getElementById('source-modal').classList.add('hidden');
+            popModalHistoryIfActive('source-modal');
+        }
+
+        function triggerFileCapture(mode) {
+            const targetId = mode === 'camera' ? 'hidden-camera-input' : 'hidden-file-input';
+            document.getElementById(targetId).click();
+        }
+
+        function compressImageFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('Could not read file'));
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error('Invalid image file'));
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas');
+                        const MAX_SIZE = 1280;
+                        let width = img.width;
+                        let height = img.height;
+
+                        if (width > height && width > MAX_SIZE) {
+                            height *= MAX_SIZE / width;
+                            width = MAX_SIZE;
+                        } else if (height > MAX_SIZE) {
+                            width *= MAX_SIZE / height;
+                            height = MAX_SIZE;
+                        }
+
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        resolve(canvas.toDataURL('image/jpeg', 0.85));
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleImageSelected(e) {
+            const files = Array.from(e.target.files || []);
+            if (files.length === 0) return;
+
+            document.getElementById('source-modal').classList.add('hidden');
+            pendingImagesData = [];
+
+            for (const file of files) {
+                try {
+                    const compressed = await compressImageFile(file);
+                    pendingImagesData.push(compressed);
+                } catch (_) {}
+            }
+
+            e.target.value = '';
+            if (pendingImagesData.length === 0) return;
+
+            const countBadge = document.getElementById('feedback-count-badge');
+            if (pendingImagesData.length > 1) {
+                countBadge.textContent = `${pendingImagesData.length} photos selected`;
+                countBadge.classList.remove('hidden');
+            } else {
+                countBadge.classList.add('hidden');
+            }
+
+            document.getElementById('feedback-preview-img').src = pendingImagesData[0];
+            document.getElementById('comment-input').value = '';
+            document.getElementById('feedback-modal').classList.remove('hidden');
+
+            try {
+                const currentDepth = typeof history.state?.depth === 'number' ? history.state.depth : 2;
+                const baseState = history.state && typeof history.state === 'object' ? { ...history.state } : { view: 'detail', plantId: activePlantId };
+                history.replaceState({ ...baseState, modal: 'feedback-modal', depth: currentDepth }, '', window.location.hash);
+            } catch (_) {}
+        }
+
+        function closeFeedbackModal() {
+            pendingImagesData = [];
+            document.getElementById('feedback-modal').classList.add('hidden');
+            popModalHistoryIfActive('feedback-modal');
+        }
+
+        function saveFeedbackAndImage() {
+            if (!pendingImagesData || pendingImagesData.length === 0) return;
+            const plant = plants.find(p => p.id === activePlantId);
+            if (!plant) return;
+            if (!plant.stages) plant.stages = {};
+            if (!plant.stages[activeStageKey]) plant.stages[activeStageKey] = [];
+            const comment = document.getElementById('comment-input').value.trim();
+            const nowIso = new Date().toISOString();
+
+            pendingImagesData.forEach(imgData => {
+                plant.stages[activeStageKey].push({
+                    image: imgData,
+                    comment,
+                    date: nowIso
+                });
+            });
+
+            savePlantToDB(plant);
+            pendingImagesData = [];
+            document.getElementById('feedback-modal').classList.add('hidden');
+            popModalHistoryIfActive('feedback-modal');
+            renderDetail();
+        }
+
+        /* --- Lightbox & Photo Editing --- */
+        function openLightbox(stageKey, index, customPlantId = null) {
+            const targetPlantId = customPlantId || activePlantId;
+            const plant = plants.find(p => p.id === targetPlantId);
+            const item = plant?.stages?.[stageKey]?.[index];
+            if (!item) return;
+
+            lightboxStageKey = stageKey;
+            lightboxIndex = index;
+
+            document.getElementById('lightbox-img').src = item.image;
+            const commentEl = document.getElementById('lightbox-comment');
+            if (item.comment) {
+                commentEl.innerText = item.comment;
+                commentEl.classList.remove('hidden');
+            } else {
+                commentEl.classList.add('hidden');
+            }
+
+            const ageText = getPhotoAgeBadgeText(plant, item.date);
+            const dateText = item.date ? formatDate(item.date) : '';
+            const stageText = shortCategories[stageKey] || stageKey;
+            const metaParts = [stageText];
+            if (ageText) metaParts.push(ageText);
+            if (dateText) metaParts.push(dateText);
+            document.getElementById('lightbox-meta').textContent = metaParts.join(' • ');
+
+            document.getElementById('lightbox-edit-panel').classList.add('hidden');
+            document.getElementById('lightbox-edit-stage').value = stageKey;
+            document.getElementById('lightbox-edit-date').value = item.date ? extractLocalDateStr(item.date) : getTodayStr();
+            document.getElementById('lightbox-edit-comment').value = item.comment || '';
+
+            document.getElementById('lightbox-modal').classList.remove('hidden');
+            pushModalHistory('lightbox-modal');
+        }
+
+        function toggleLightboxEdit(forceState) {
+            const panel = document.getElementById('lightbox-edit-panel');
+            if (!panel) return;
+            const show = forceState !== undefined ? forceState : panel.classList.contains('hidden');
+            panel.classList.toggle('hidden', !show);
+        }
+
+        function saveLightboxEdit() {
+            const plant = plants.find(p => p.id === activePlantId);
+            if (!plant || lightboxStageKey === null || lightboxIndex === null) return;
+            const arr = plant.stages?.[lightboxStageKey];
+            if (!arr || !arr[lightboxIndex]) return;
+
+            const newStage = document.getElementById('lightbox-edit-stage').value;
+            const newDateVal = document.getElementById('lightbox-edit-date').value;
+            const newComment = document.getElementById('lightbox-edit-comment').value.trim();
+
+            const item = arr[lightboxIndex];
+            item.comment = newComment;
+            if (newDateVal) {
+                item.date = buildTimestampForDate(newDateVal);
+            }
+
+            if (newStage !== lightboxStageKey) {
+                arr.splice(lightboxIndex, 1);
+                if (!plant.stages[newStage]) plant.stages[newStage] = [];
+                plant.stages[newStage].push(item);
+                lightboxStageKey = newStage;
+                lightboxIndex = plant.stages[newStage].length - 1;
+            }
+
+            savePlantToDB(plant);
+            renderDetail();
+
+            const commentEl = document.getElementById('lightbox-comment');
+            if (item.comment) {
+                commentEl.innerText = item.comment;
+                commentEl.classList.remove('hidden');
+            } else {
+                commentEl.classList.add('hidden');
+            }
+            const ageText = getPhotoAgeBadgeText(plant, item.date);
+            const dateText = item.date ? formatDate(item.date) : '';
+            const stageText = shortCategories[lightboxStageKey] || lightboxStageKey;
+            const metaParts = [stageText];
+            if (ageText) metaParts.push(ageText);
+            if (dateText) metaParts.push(dateText);
+            document.getElementById('lightbox-meta').textContent = metaParts.join(' • ');
+
+            toggleLightboxEdit(false);
+        }
+
+        function closeLightbox() {
+            document.getElementById('lightbox-modal').classList.add('hidden');
+            popModalHistoryIfActive('lightbox-modal');
+        }
+
+        function deleteImage(e, stageKey, index) {
+            e.stopPropagation();
+            if (!confirm("Delete this photo?")) return;
+            const plant = plants.find(p => p.id === activePlantId);
+            if (plant?.stages?.[stageKey]) {
+                plant.stages[stageKey].splice(index, 1);
+                savePlantToDB(plant);
+                renderDetail();
+            }
+        }
+
+        function getPhotoAgeBadgeText(plant, photoDateStr) {
+            if (!plant || !photoDateStr) return null;
+            const startDate = getGrowStartDate(plant);
+            const photoDay = calculateDayNumber(startDate, photoDateStr);
+            const photoWeek = getWeekNumber(photoDay);
+            return `D${photoDay} • W${photoWeek}`;
+        }
+
+        function renderDetail() {
+            const activePlant = plants.find(p => p.id === activePlantId);
+            if (!activePlant) return;
+
+            document.getElementById('detail-strain').innerText = activePlant.strain;
+            document.getElementById('detail-date').innerText = formatDate(activePlant.date);
+
+            const displayPlant = (compareMode && compareSourcePlantId)
+                ? (plants.find(p => p.id === compareSourcePlantId) || activePlant)
+                : activePlant;
+
+            const totalGalleryPhotos = countPlantImages(displayPlant);
+            const anyPlantHasPhotos = plants.some(p => countPlantImages(p) > 0);
+            document.getElementById('gallery-total-badge').textContent = totalGalleryPhotos;
+
+            const compareBtn = document.getElementById('btn-toggle-compare');
+            if (compareBtn) {
+                compareBtn.classList.toggle('hidden', !anyPlantHasPhotos);
+            }
+
+            const pillsContainer = document.getElementById('gallery-filter-pills');
+            const filterOptions = [
+                { key: 'all', label: 'All', count: totalGalleryPhotos },
+                ...stageKeys.map(sk => ({
+                    key: sk,
+                    label: shortCategories[sk],
+                    count: displayPlant.stages?.[sk]?.length || 0
+                }))
+            ];
+
+            pillsContainer.innerHTML = filterOptions.map(opt => {
+                const isActive = currentCategory === opt.key;
+                const btnClasses = isActive
+                    ? 'bg-blue-600 text-white border-blue-500 shadow-sm'
+                    : 'bg-[#090a0f] text-slate-400 border-[#1e2336] hover:text-slate-200 hover:border-slate-600';
+                const countClasses = isActive ? 'text-blue-100' : 'text-slate-500';
+                return `
+                    <button type="button" onclick="switchCategory('${opt.key}')" class="border px-3 py-1 rounded-full text-xs font-semibold transition flex items-center gap-1.5 ${btnClasses}">
+                        <span>${opt.label}</span>
+                        <span class="text-[10px] font-bold ${countClasses}">${opt.count}</span>
+                    </button>
+                `;
+            }).join('');
+
+            let photosToDisplay = [];
+            const keysToShow = currentCategory === 'all' ? stageKeys : [currentCategory];
+            keysToShow.forEach(sk => {
+                const list = displayPlant.stages?.[sk] || [];
+                list.forEach((item, idx) => {
+                    photosToDisplay.push({
+                        plantId: displayPlant.id,
+                        stageKey: sk,
+                        stageLabel: shortCategories[sk],
+                        index: idx,
+                        ...item
+                    });
+                });
+            });
+
+            photosToDisplay.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+            const grid = document.getElementById('category-grid');
+            if (photosToDisplay.length === 0) {
+                const emptyLabel = currentCategory === 'all'
+                    ? 'No photos captured yet. Tap + Add Photo to log your first shot.'
+                    : `No photos in ${shortCategories[currentCategory]} yet.`;
+                grid.innerHTML = `<div class="py-8 text-center text-xs text-slate-500 italic bg-[#090a0f] rounded-xl border border-[#1e2336]">${emptyLabel}</div>`;
+                return;
+            }
+
+            grid.innerHTML = `<div class="grid grid-cols-3 gap-2">${photosToDisplay.map(item => {
+                const ageBadge = getPhotoAgeBadgeText(displayPlant, item.date);
+                const selectedPos = compareMode
+                    ? compareSelection.findIndex(s => s.plantId === item.plantId && s.stageKey === item.stageKey && s.index === item.index)
+                    : -1;
+                const isSelected = selectedPos !== -1;
+                const selLetter = selectedPos === 0 ? 'A' : 'B';
+                const selColor = selectedPos === 0 ? 'bg-blue-600' : 'bg-purple-600';
+                const ringCls = isSelected
+                    ? 'ring-2 ring-purple-400 border-purple-400'
+                    : 'border-[#1e2336] hover:border-blue-500/40';
+
+                const clickHandler = compareMode
+                    ? `handleComparePhotoClick('${item.plantId}', '${item.stageKey}', ${item.index})`
+                    : `openLightbox('${item.stageKey}', ${item.index}, '${item.plantId}')`;
+
+                return `
+                    <div onclick="${clickHandler}" class="relative group aspect-square rounded-xl overflow-hidden bg-[#090a0f] border ${ringCls} cursor-pointer transition">
+                        <img src="${item.image}" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
+                        ${isSelected ? `<span class="absolute top-1.5 left-1.5 ${selColor} text-white font-black text-[10px] w-5 h-5 rounded-md flex items-center justify-center shadow">${selLetter}</span>` : ''}
+                        ${!isSelected && currentCategory === 'all' ? `<span class="absolute top-1.5 left-1.5 bg-black/75 backdrop-blur-sm text-slate-200 border border-white/10 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider pointer-events-none">${item.stageLabel}</span>` : ''}
+                        ${ageBadge ? `<span class="absolute bottom-1.5 left-1.5 bg-black/75 backdrop-blur-sm text-white/95 border border-white/10 px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wide pointer-events-none">${ageBadge}</span>` : ''}
+                        ${item.comment ? `<span class="absolute bottom-1.5 right-1.5 bg-black/75 backdrop-blur-sm text-white px-1.5 py-0.5 rounded text-[9px] pointer-events-none">💬</span>` : ''}
+                        ${!compareMode ? `<button onclick="deleteImage(event, '${item.stageKey}', ${item.index})" class="absolute top-1.5 right-1.5 bg-black/75 hover:bg-red-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-[10px] opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition">✕</button>` : ''}
+                    </div>
+                `;
+            }).join('')}</div>`;
+        }
+
         function exportData() {
-            const blob = new Blob([JSON.stringify(plants)], { type: 'application/json' });
+            const payload = { version: 2, plants, feedPresets };
+            const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `trichome_tracker_backup_${new Date().toISOString().slice(0,10)}.json`;
+            a.download = `trichome_tracker_backup_${getTodayStr()}.json`;
             document.body.appendChild(a);
             a.click();
             a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
             recordBackupTimestamp();
-            closeSettingsModal();
+            markOnboardingComplete();
+            const onboardingModal = document.getElementById('onboarding-modal');
+            if (onboardingModal) onboardingModal.classList.add('hidden');
         }
 
-        function importData(event) {
-            const file = event.target.files[0];
+        function importData(e) {
+            const file = e.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onload = function(event) {
                 try {
-                    const imported = JSON.parse(e.target.result);
-                    const isValidBackup = Array.isArray(imported) && imported.every(item =>
-                        item && typeof item === 'object' && typeof item.strain === 'string' && typeof item.date === 'string'
-                    );
-                    if (!isValidBackup) {
-                        alert("Invalid backup file! Expected Trichome Tracker .json data.");
-                        return;
+                    const parsed = JSON.parse(event.target.result);
+                    const importedArray = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.plants) ? parsed.plants : null);
+                    if (importedArray) {
+                        const existingMap = new Map(plants.map(p => [p.id, p]));
+                        importedArray.forEach(item => {
+                            if (item && item.id) {
+                                const norm = normalizePlant(item);
+                                existingMap.set(norm.id, norm);
+                            }
+                        });
+                        plants = Array.from(existingMap.values());
+                        saveAllPlantsToDB(plants);
+
+                        if (Array.isArray(parsed?.feedPresets) && parsed.feedPresets.length > 0) {
+                            feedPresets = parsed.feedPresets;
+                            persistFeedPresets();
+                        }
+
+                        markOnboardingComplete();
+                        const onboardingModal = document.getElementById('onboarding-modal');
+                        if (onboardingModal) onboardingModal.classList.add('hidden');
+                        renderDashboard();
+                        closeSettingsModal();
+                        alert(`✅ Backup restored! Total plants in database: ${plants.length}`);
+                    } else {
+                        alert("❌ Invalid backup file format.");
                     }
-                    if (plants.length > 0) {
-                        const proceed = confirm(`Restore ${imported.length} ${imported.length === 1 ? 'plant' : 'plants'} from backup? This will replace your current local database (${plants.length} ${plants.length === 1 ? 'plant' : 'plants'}).`);
-                        if (!proceed) return;
-                    }
-                    plants = imported.map(normalizePlant);
-                    saveAllPlantsToDB(plants);
-                    recordBackupTimestamp();
-                    markOnboardingComplete();
-                    document.getElementById('onboarding-modal').classList.add('hidden');
-                    renderDashboard();
-                    closeSettingsModal();
-                    showDashboardToast(`✓ Backup restored (${plants.length} ${plants.length === 1 ? 'plant' : 'plants'})`);
-                } catch (err) {
-                    alert("Invalid file! Could not parse JSON.");
+                } catch(err) {
+                    alert("❌ Error reading backup file.");
                 }
             };
             reader.readAsText(file);
-            event.target.value = '';
+            e.target.value = '';
+        }
+
+        function goHome(fromPopState = false) {
+            activePlantId = null;
+            compareMode = false;
+            compareSelection = [];
+            closePlantActionsMenu();
+            hideAllModalsDOM();
+
+            if (!fromPopState) {
+                try {
+                    history.pushState({ view: 'dashboard', depth: 0 }, '', window.location.pathname + window.location.search);
+                } catch (_) {}
+            }
+
+            document.getElementById('view-detail').classList.add('hidden');
+            document.getElementById('view-dashboard').classList.remove('hidden');
+            renderDashboard();
         }
 
         function setDefaultDate() {
-            const dateInput = document.getElementById('date-input');
-            if (dateInput && !dateInput.value) {
-                dateInput.value = getTodayStr();
-            }
+            const input = document.getElementById('date-input');
+            if (input) input.value = getTodayStr();
         }
 
-        function handleRouteFromHash() {
+        async function handleDeepLinkFromHash() {
             const hash = window.location.hash || '';
             if (hash.includes('#plant=')) {
-                const pId = decodeURIComponent(hash.split('#plant=')[1].split('&')[0]);
-                if (plants.some(p => p.id === pId)) {
-                    openDetail(pId, true, false);
-                    return;
+                const plantId = decodeURIComponent(hash.split('#plant=')[1].split('&')[0]);
+                if (plantId && plants.some(p => p.id === plantId)) {
+                    openDetail(plantId, true);
                 }
             }
-            try {
-                history.replaceState({ view: 'dashboard', depth: 0 }, '', window.location.pathname + window.location.search);
-            } catch (_) {}
         }
 
-        window.addEventListener('hashchange', handleRouteFromHash);
-
-        setDefaultDate();
-        renderDashboard();
-        initDB().then(() => {
-            handleRouteFromHash();
+        window.addEventListener('hashchange', () => {
+            handleDeepLinkFromHash();
         });
+
+        window.onload = async () => {
+            setDefaultDate();
+            await initDB();
+            await handleDeepLinkFromHash();
+        };
     </script>
 </body>
 </html>
