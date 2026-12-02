@@ -971,7 +971,7 @@
     </div>
 
     <script>
-        (function setupPWA() {
+        (function setupPWAAndOfflineCache() {
             try {
                 const iconCanvas = document.createElement('canvas');
                 iconCanvas.width = 192;
@@ -1015,6 +1015,42 @@
                     manifestLink.rel = 'manifest';
                     manifestLink.href = manifestUrl;
                     document.head.appendChild(manifestLink);
+                }
+
+                if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+                    const swCode = `
+                        const CACHE_NAME = 'trichome-tracker-v1';
+                        const ASSETS = [
+                            './',
+                            'https://cdn.tailwindcss.com',
+                            'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
+                            'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap'
+                        ];
+                        self.addEventListener('install', (e) => {
+                            e.waitUntil(
+                                caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
+                            );
+                            self.skipWaiting();
+                        });
+                        self.addEventListener('activate', (e) => {
+                            e.waitUntil(self.clients.claim());
+                        });
+                        self.addEventListener('fetch', (e) => {
+                            if (e.request.method !== 'GET') return;
+                            e.respondWith(
+                                fetch(e.request)
+                                    .then((res) => {
+                                        const clone = res.clone();
+                                        caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone)).catch(() => {});
+                                        return res;
+                                    })
+                                    .catch(() => caches.match(e.request))
+                            );
+                        });
+                    `;
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(swBlob);
+                    navigator.serviceWorker.register(swUrl).catch(() => {});
                 }
             } catch (_) {}
         })();
@@ -1301,15 +1337,16 @@
         function pushModalHistory(modalName) {
             try {
                 if (history.state?.modal !== modalName) {
+                    const currentDepth = typeof history.state?.depth === 'number' ? history.state.depth : (activePlantId ? 1 : 0);
                     const baseState = history.state && typeof history.state === 'object' ? { ...history.state } : { view: activePlantId ? 'detail' : 'dashboard', plantId: activePlantId };
-                    history.pushState({ ...baseState, modal: modalName }, '', window.location.hash || window.location.pathname + window.location.search);
+                    history.pushState({ ...baseState, modal: modalName, depth: currentDepth + 1 }, '', window.location.hash || window.location.pathname + window.location.search);
                 }
             } catch (_) {}
         }
 
         function popModalHistoryIfActive(modalName) {
             try {
-                if (history.state?.modal === modalName) {
+                if (history.state?.modal === modalName && (history.state?.depth || 0) > 0) {
                     history.back();
                     return true;
                 }
@@ -1611,7 +1648,7 @@
             }
 
             const vpdInfo = calculateVPD(temp, rh);
-            const nowIso = new Date().toISOString();
+            const nowIso = `${getTodayStr()}T12:00:00.000Z`;
             let count = 0;
 
             batchSelectedPlantIds.forEach(pId => {
@@ -2067,8 +2104,9 @@
 
             if (replaceModalState) {
                 try {
+                    const currentDepth = typeof history.state?.depth === 'number' ? history.state.depth : 2;
                     const baseState = history.state && typeof history.state === 'object' ? { ...history.state } : { view: 'detail', plantId: activePlantId };
-                    history.replaceState({ ...baseState, modal: 'tag-label-modal' }, '', window.location.hash);
+                    history.replaceState({ ...baseState, modal: 'tag-label-modal', depth: currentDepth }, '', window.location.hash);
                 } catch (_) {}
             } else {
                 pushModalHistory('tag-label-modal');
@@ -2589,11 +2627,27 @@
             updateBackupBadge();
         }
 
+        function parseLocalDate(dateInput) {
+            if (!dateInput) {
+                const now = new Date();
+                return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            }
+            if (dateInput instanceof Date) {
+                return new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate());
+            }
+            const str = String(dateInput).slice(0, 10);
+            const parts = str.split('-').map(Number);
+            if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+                return new Date(parts[0], parts[1] - 1, parts[2]);
+            }
+            const fallback = new Date(dateInput);
+            return new Date(fallback.getFullYear(), fallback.getMonth(), fallback.getDate());
+        }
+
         function calculateElapsedDays(startDate, endDate) {
-            const start = new Date(startDate);
-            const end = endDate ? new Date(endDate) : new Date();
-            start.setHours(0,0,0,0); end.setHours(0,0,0,0);
-            const diffDays = Math.floor((end - start) / (1000 * 60 * 60 * 24));
+            const start = parseLocalDate(startDate);
+            const end = endDate ? parseLocalDate(endDate) : parseLocalDate(new Date());
+            const diffDays = Math.round((end - start) / (1000 * 60 * 60 * 24));
             return diffDays >= 0 ? diffDays : 0;
         }
 
@@ -2603,7 +2657,7 @@
 
         function formatDate(dateString) {
             if (!dateString) return "";
-            const parts = dateString.split('-');
+            const parts = String(dateString).slice(0, 10).split('-');
             return parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : dateString;
         }
 
@@ -2904,7 +2958,7 @@
         function recordWatering() {
             const plant = plants.find(p => p.id === activePlantId);
             if (!plant) return;
-            plant.lastWatered = new Date().toISOString();
+            plant.lastWatered = `${getTodayStr()}T12:00:00.000Z`;
             savePlantToDB(plant);
             updateWaterWidget(plant);
 
@@ -2956,10 +3010,10 @@
                 try {
                     const targetHash = `#plant=${encodeURIComponent(plant.id)}`;
                     if (openedViaTag) {
-                        history.replaceState({ view: 'dashboard' }, '', window.location.pathname + window.location.search);
-                        history.pushState({ view: 'detail', plantId: plant.id }, '', targetHash);
+                        history.replaceState({ view: 'dashboard', depth: 0 }, '', window.location.pathname + window.location.search);
+                        history.pushState({ view: 'detail', plantId: plant.id, depth: 1 }, '', targetHash);
                     } else if (history.state?.view !== 'detail' || history.state?.plantId !== plant.id) {
-                        history.pushState({ view: 'detail', plantId: plant.id }, '', targetHash);
+                        history.pushState({ view: 'detail', plantId: plant.id, depth: 1 }, '', targetHash);
                     }
                 } catch (_) {}
             }
@@ -3351,7 +3405,7 @@
                     if (!plant.sproutedDate) plant.sproutedDate = plant.date;
                     plant.harvestedDate = getTodayStr();
                     savePlantToDB(plant);
-                    openDetail(plant.id);
+                    openDetail(plant.id, false, true);
                 }
             }
         }
@@ -3362,7 +3416,7 @@
                 if (plant) {
                     plant.harvestedDate = null;
                     savePlantToDB(plant);
-                    openDetail(plant.id);
+                    openDetail(plant.id, false, true);
                 }
             }
         }
@@ -3377,11 +3431,11 @@
 
             if (!fromPopState) {
                 try {
-                    if (history.state?.view === 'detail') {
+                    if (history.state?.view === 'detail' && (history.state?.depth || 0) > 0) {
                         history.back();
                         return;
                     } else {
-                        history.replaceState({ view: 'dashboard' }, '', window.location.pathname + window.location.search);
+                        history.replaceState({ view: 'dashboard', depth: 0 }, '', window.location.pathname + window.location.search);
                     }
                 } catch (_) {}
             }
@@ -3655,24 +3709,30 @@
 
         function compressImageFile(file) {
             return new Promise((resolve) => {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const img = new Image();
-                    img.onload = function() {
+                const objectUrl = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = function() {
+                    try {
                         const canvas = document.createElement('canvas');
                         let w = img.width, h = img.height, max = 1200;
-                        if (w > h && w > max) { h *= max / w; w = max; }
-                        else if (h > max) { w *= max / h; h = max; }
+                        if (w > h && w > max) { h = Math.round(h * (max / w)); w = max; }
+                        else if (h > max) { w = Math.round(w * (max / h)); h = max; }
                         canvas.width = w;
                         canvas.height = h;
                         canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                        resolve(canvas.toDataURL('image/jpeg', 0.85));
-                    };
-                    img.onerror = () => resolve(null);
-                    img.src = e.target.result;
+                        const compressed = canvas.toDataURL('image/jpeg', 0.85);
+                        URL.revokeObjectURL(objectUrl);
+                        resolve(compressed);
+                    } catch (_) {
+                        URL.revokeObjectURL(objectUrl);
+                        resolve(null);
+                    }
                 };
-                reader.onerror = () => resolve(null);
-                reader.readAsDataURL(file);
+                img.onerror = () => {
+                    URL.revokeObjectURL(objectUrl);
+                    resolve(null);
+                };
+                img.src = objectUrl;
             });
         }
 
@@ -3706,8 +3766,9 @@
                 }
                 document.getElementById('feedback-modal').classList.remove('hidden');
                 try {
+                    const currentDepth = typeof history.state?.depth === 'number' ? history.state.depth : 2;
                     const baseState = history.state && typeof history.state === 'object' ? { ...history.state } : { view: 'detail', plantId: activePlantId };
-                    history.replaceState({ ...baseState, modal: 'feedback-modal' }, '', window.location.hash);
+                    history.replaceState({ ...baseState, modal: 'feedback-modal', depth: currentDepth }, '', window.location.hash);
                 } catch (_) {}
             } else {
                 popModalHistoryIfActive('source-modal');
@@ -3728,7 +3789,7 @@
                 if (!plant.stages[activeStageKey]) plant.stages[activeStageKey] = [];
                 
                 const commonComment = document.getElementById('comment-input').value.trim();
-                const now = new Date().toISOString();
+                const now = `${getTodayStr()}T12:00:00.000Z`;
 
                 pendingImagesData.forEach(imgData => {
                     plant.stages[activeStageKey].push({ 
@@ -3749,6 +3810,8 @@
                 const plant = plants.find(p => p.id === activePlantId);
                 if (plant?.stages?.[stageKey]) {
                     plant.stages[stageKey].splice(index, 1);
+                    compareSelection = [];
+                    updateCompareBarUI();
                     savePlantToDB(plant);
                     renderDetail();
                 }
@@ -3818,18 +3881,27 @@
             reader.onload = function(e) {
                 try {
                     const imported = JSON.parse(e.target.result);
-                    if (Array.isArray(imported)) { 
-                        plants = imported.map(normalizePlant);
-                        saveAllPlantsToDB(plants);
-                        recordBackupTimestamp();
-                        markOnboardingComplete();
-                        document.getElementById('onboarding-modal').classList.add('hidden');
-                        renderDashboard();
-                        closeSettingsModal();
-                        showDashboardToast(`✓ Backup restored (${plants.length} ${plants.length === 1 ? 'plant' : 'plants'})`);
+                    const isValidBackup = Array.isArray(imported) && imported.every(item =>
+                        item && typeof item === 'object' && typeof item.strain === 'string' && typeof item.date === 'string'
+                    );
+                    if (!isValidBackup) {
+                        alert("Invalid backup file! Expected Trichome Tracker .json data.");
+                        return;
                     }
+                    if (plants.length > 0) {
+                        const proceed = confirm(`Restore ${imported.length} ${imported.length === 1 ? 'plant' : 'plants'} from backup? This will replace your current local database (${plants.length} ${plants.length === 1 ? 'plant' : 'plants'}).`);
+                        if (!proceed) return;
+                    }
+                    plants = imported.map(normalizePlant);
+                    saveAllPlantsToDB(plants);
+                    recordBackupTimestamp();
+                    markOnboardingComplete();
+                    document.getElementById('onboarding-modal').classList.add('hidden');
+                    renderDashboard();
+                    closeSettingsModal();
+                    showDashboardToast(`✓ Backup restored (${plants.length} ${plants.length === 1 ? 'plant' : 'plants'})`);
                 } catch (err) {
-                    alert("Invalid file!");
+                    alert("Invalid file! Could not parse JSON.");
                 }
             };
             reader.readAsText(file);
@@ -3853,7 +3925,7 @@
                 }
             }
             try {
-                history.replaceState({ view: 'dashboard' }, '', window.location.pathname + window.location.search);
+                history.replaceState({ view: 'dashboard', depth: 0 }, '', window.location.pathname + window.location.search);
             } catch (_) {}
         }
 
