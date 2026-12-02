@@ -11,6 +11,7 @@
     <title>Trichome Tracker</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #0b0c10; color: #f1f5f9; overscroll-behavior-x: contain; }
@@ -55,13 +56,24 @@
                 </div>
             </div>
 
-            <button onclick="openSettingsModal()" class="relative w-9 h-9 rounded-xl bg-[#12151f] hover:bg-[#181d2e] border border-[#1e2336] flex items-center justify-center text-slate-400 hover:text-white transition" title="Backup & Settings" aria-label="Backup & Settings">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                </svg>
-                <span id="settings-backup-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-[#0b0c10]" title="Backup recommended"></span>
-            </button>
+            <div class="flex items-center gap-2">
+                <button onclick="openQrScannerModal()" class="h-9 px-2.5 rounded-xl bg-[#12151f] hover:bg-[#181d2e] border border-[#1e2336] flex items-center justify-center gap-1.5 text-slate-300 hover:text-white transition text-xs font-bold" title="Scan QR / Barcode" aria-label="Scan QR">
+                    <span>📷</span>
+                    <span class="hidden sm:inline">Scan</span>
+                </button>
+                <button onclick="openSeedVaultView()" class="relative h-9 px-3 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/35 flex items-center justify-center gap-1.5 text-emerald-300 hover:text-emerald-200 transition text-xs font-bold" title="Seed Vault" aria-label="Seed Vault">
+                    <span>🧬</span>
+                    <span>Vault</span>
+                    <span id="header-vault-count" class="bg-emerald-500/25 text-emerald-200 text-[10px] font-black px-1.5 py-0.2 rounded-md">0</span>
+                </button>
+                <button onclick="openSettingsModal()" class="relative w-9 h-9 rounded-xl bg-[#12151f] hover:bg-[#181d2e] border border-[#1e2336] flex items-center justify-center text-slate-400 hover:text-white transition" title="Backup & Settings" aria-label="Backup & Settings">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    <span id="settings-backup-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-[#0b0c10]" title="Backup recommended"></span>
+                </button>
+            </div>
         </div>
     </header>
 
@@ -85,11 +97,15 @@
             </div>
 
             <div>
-                <div id="dashboard-action-buttons" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button type="button" id="toggle-new-plant-btn" onclick="toggleNewPlantForm()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider py-3.5 rounded-2xl transition shadow-lg shadow-blue-900/30">+ Add Plant</button>
-                    <button type="button" id="open-batch-log-btn" onclick="openBatchMetricsModal()" class="w-full bg-[#12151f] hover:bg-[#181d2e] text-emerald-300 border border-emerald-500/30 font-bold text-xs uppercase tracking-wider py-3.5 rounded-2xl transition shadow-lg flex items-center justify-center gap-2">
+                <div id="dashboard-action-buttons" class="grid grid-cols-3 gap-2">
+                    <button type="button" id="toggle-new-plant-btn" onclick="toggleNewPlantForm()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider py-3.5 px-2 rounded-2xl transition shadow-lg shadow-blue-900/30">+ Add Plant</button>
+                    <button type="button" id="open-batch-log-btn" onclick="openBatchMetricsModal()" class="w-full bg-[#12151f] hover:bg-[#181d2e] text-emerald-300 border border-emerald-500/30 font-bold text-xs uppercase tracking-wider py-3.5 px-2 rounded-2xl transition shadow-lg flex items-center justify-center gap-1.5">
                         <span>🌡️</span>
-                        <span>Log Tent / Feed</span>
+                        <span>Tent / Feed</span>
+                    </button>
+                    <button type="button" onclick="openSeedVaultView()" class="w-full bg-[#12151f] hover:bg-[#181d2e] text-purple-300 border border-purple-500/30 font-bold text-xs uppercase tracking-wider py-3.5 px-2 rounded-2xl transition shadow-lg flex items-center justify-center gap-1.5">
+                        <span>🧬</span>
+                        <span>Seed Vault</span>
                     </button>
                 </div>
 
@@ -99,6 +115,18 @@
                         <button type="button" onclick="toggleNewPlantForm(false)" class="text-slate-400 hover:text-white text-xs">✕</button>
                     </div>
                     <form id="plant-form" onsubmit="addPlant(event)" class="space-y-4">
+                        <div id="new-plant-vault-picker-box" class="bg-[#090a0f] border border-emerald-500/30 rounded-xl p-3 space-y-1.5">
+                            <div class="flex justify-between items-center">
+                                <label class="text-[10px] font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1">
+                                    <span>🧬</span>
+                                    <span>Auto-fill from Seed Vault (Deducts 1 Seed)</span>
+                                </label>
+                            </div>
+                            <select id="new-plant-vault-select" onchange="prefillPlantFromVault(this.value)" class="w-full bg-[#12151f] border border-[#1e2336] text-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-emerald-500">
+                                <option value="">-- Select from Seed Vault or enter manually --</option>
+                            </select>
+                            <input type="hidden" id="selected-vault-seed-id" value="">
+                        </div>
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Strain</label>
                             <input type="text" id="strain-input" required class="w-full uis-input rounded-xl px-4 py-3 text-sm placeholder-slate-600 transition" placeholder="e.g. Double Grape, Mephisto's Wedding...">
@@ -475,6 +503,52 @@
                     </div>
                 </div>
             </div>
+        </div>
+
+        <!-- Seed Vault View -->
+        <div id="view-seed-vault" class="hidden space-y-4">
+            <div class="flex justify-between items-center gap-2">
+                <button onclick="goHome()" class="text-xs text-blue-400 hover:text-blue-300 font-semibold uppercase tracking-wider flex items-center space-x-1 py-1">
+                    <span>← Overview</span>
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="syncMephistoLiveCatalog()" id="btn-sync-mephisto" class="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/35 px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition flex items-center gap-1.5">
+                        <span>🔄</span>
+                        <span>Sync Mephisto</span>
+                    </button>
+                    <button type="button" onclick="openSeedModal()" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition shadow-md shadow-blue-900/25">
+                        + Add Seed
+                    </button>
+                </div>
+            </div>
+
+            <!-- Vault Summary Banner -->
+            <div class="uis-card rounded-2xl p-4 shadow-xl space-y-3 border border-emerald-500/25">
+                <div class="flex justify-between items-start gap-2">
+                    <div>
+                        <h2 class="text-base font-black text-white uppercase tracking-wider flex items-center gap-2">
+                            <span>🧬</span>
+                            <span>Seed Vault</span>
+                        </h2>
+                        <p id="mephisto-sync-status" class="text-[11px] text-slate-400 mt-0.5">Mephisto Genetics live catalog & personal stash</p>
+                    </div>
+                    <div id="vault-total-pills" class="flex items-center gap-1.5 text-xs"></div>
+                </div>
+
+                <!-- Search & Breeder Filter -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input type="text" id="vault-search-input" oninput="renderSeedVault()" placeholder="Search strain, cross, aroma..." class="sm:col-span-2 w-full uis-input rounded-xl px-3.5 py-2 text-xs placeholder-slate-500">
+                    <select id="vault-breeder-filter" onchange="renderSeedVault()" class="w-full uis-input rounded-xl px-3 py-2 text-xs font-semibold text-slate-200">
+                        <option value="all">All Breeders</option>
+                    </select>
+                </div>
+
+                <!-- Quick Filter Tabs -->
+                <div class="flex flex-wrap gap-1.5" id="vault-filter-pills"></div>
+            </div>
+
+            <!-- Seed Vault List -->
+            <div id="seed-vault-container" class="space-y-2.5"></div>
         </div>
     </main>
 
@@ -1136,6 +1210,119 @@
         </div>
     </div>
 
+
+    <!-- Add / Edit Seed Vault Modal -->
+    <div id="seed-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" onclick="closeSeedModal()">
+        <div class="uis-card rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-3.5 max-h-[92vh] overflow-y-auto border border-[#2a324d]" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center">
+                <h3 id="seed-modal-title" class="text-sm font-bold uppercase tracking-[0.15em] text-white">🧬 Add Seed to Vault</h3>
+                <button onclick="closeSeedModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+            </div>
+
+            <!-- Mephisto Auto-Lookup Bar -->
+            <div class="bg-[#090a0f] border border-emerald-500/30 rounded-xl p-3 space-y-2">
+                <div class="flex justify-between items-center">
+                    <span class="text-[10px] font-bold text-emerald-300 uppercase tracking-wider">⚡ Mephisto Strain Auto-Fill</span>
+                    <button type="button" onclick="syncMephistoLiveCatalog(true)" class="text-[10px] text-blue-400 hover:text-blue-300 font-semibold">Refresh Live DB</button>
+                </div>
+                <div class="flex gap-1.5">
+                    <input type="text" id="mephisto-lookup-input" list="mephisto-strains-datalist" oninput="handleMephistoLookupInput(this.value)" placeholder="Type Mephisto strain (e.g. Double Grape)..." class="w-full bg-[#12151f] border border-[#1e2336] text-white rounded-lg px-3 py-1.5 text-xs">
+                    <datalist id="mephisto-strains-datalist"></datalist>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Strain Name *</label>
+                <input type="text" id="seed-strain" required placeholder="e.g. Double Grape" class="w-full uis-input rounded-xl px-3.5 py-2.5 text-sm">
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Breeder</label>
+                    <input type="text" id="seed-breeder" placeholder="e.g. Mephisto Genetics" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Type</label>
+                    <select id="seed-type" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+                        <option value="Autoflower">Autoflower</option>
+                        <option value="Photoperiod">Photoperiod</option>
+                        <option value="Regular">Regular</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Genetics / Lineage</label>
+                <input type="text" id="seed-genetics" placeholder="e.g. Sour Stomper x Grape Crinkle" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Seeds Left</label>
+                    <input type="number" min="0" id="seed-qty" value="5" class="w-full uis-input rounded-xl px-3 py-2 text-sm font-bold text-emerald-300">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Cycle (Days)</label>
+                    <input type="text" id="seed-cycle" placeholder="65-75" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Indica/Sativa</label>
+                    <input type="text" id="seed-ratio" placeholder="60/40" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Aroma / Terps</label>
+                    <input type="text" id="seed-aroma" placeholder="Sweet grape, candy, gas" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Pack / Batch Tag</label>
+                    <input type="text" id="seed-batch" placeholder="e.g. Illuminauto #54 / Freebie" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Notes</label>
+                <textarea id="seed-notes" rows="2" placeholder="Yield notes, rosin potential, size..." class="w-full uis-input rounded-xl px-3 py-2 text-xs"></textarea>
+            </div>
+
+            <div class="flex space-x-3 pt-1">
+                <button type="button" onclick="closeSeedModal()" class="flex-1 bg-[#181d2e] hover:bg-[#22283d] text-slate-300 font-semibold py-3 rounded-xl transition text-xs uppercase tracking-wider border border-[#1e2336]">Cancel</button>
+                <button type="button" id="btn-save-seed" onclick="saveSeedEntry()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl transition text-xs uppercase tracking-wider shadow-lg shadow-emerald-900/25">Save Seed</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Camera QR / Barcode Scanner Modal -->
+    <div id="qr-scanner-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md hidden z-50 flex items-center justify-center p-4" onclick="closeQrScannerModal()">
+        <div class="uis-card rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4 border border-[#2a324d]" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center">
+                <h3 class="text-sm font-bold uppercase tracking-[0.15em] text-white flex items-center gap-2">
+                    <span>📷</span>
+                    <span>QR & Tag Scanner</span>
+                </h3>
+                <button onclick="closeQrScannerModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+            </div>
+
+            <p class="text-xs text-slate-400 leading-relaxed">
+                Point your camera at a <strong class="text-slate-200">Plant Label QR</strong> to jump straight to that plant, or scan a <strong class="text-slate-200">Seed Pack QR / URL</strong> to look up & add the strain to your Seed Vault.
+            </p>
+
+            <div class="relative rounded-2xl overflow-hidden bg-[#090a0f] border border-[#1e2336] min-h-[260px] flex items-center justify-center">
+                <div id="qr-reader" class="w-full"></div>
+            </div>
+
+            <div id="qr-scan-status" class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-3 text-xs text-slate-300 text-center">
+                Initializing camera...
+            </div>
+
+            <div class="flex gap-2">
+                <button type="button" onclick="closeQrScannerModal()" class="w-full bg-[#181d2e] hover:bg-[#22283d] text-slate-300 font-semibold py-2.5 rounded-xl transition text-xs uppercase tracking-wider border border-[#1e2336]">Close Scanner</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         (function setupPWAAndOfflineCache() {
             try {
@@ -1616,6 +1803,7 @@
                 card.classList.remove('hidden');
                 btnRow.classList.add('hidden');
                 setDefaultDate();
+                populateNewPlantVaultSelect();
                 const input = document.getElementById('strain-input');
                 if (input) input.focus();
             } else {
@@ -1625,6 +1813,8 @@
         }
 
         const MODAL_IDS = [
+            'seed-modal',
+            'qr-scanner-modal',
             'strain-card-modal',
             'lightbox-modal',
             'compare-modal',
@@ -1650,6 +1840,7 @@
 
         function hideAllModalsDOM() {
             abortNfcOperation();
+            stopQrScanner();
             isChainedTagFlow = false;
             pendingImagesData = [];
             MODAL_IDS.forEach(id => {
@@ -3540,6 +3731,16 @@
                 sensory: { flavors: [], loudness: 3, effects: [], notes: '' }
             });
 
+            const selectedVaultId = document.getElementById('selected-vault-seed-id')?.value;
+            if (selectedVaultId) {
+                const vSeed = seedVault.find(s => s.id === selectedVaultId);
+                if (vSeed && vSeed.qty > 0) {
+                    vSeed.qty = Math.max(0, Number(vSeed.qty) - 1);
+                    saveSeedVaultToStorage();
+                    updateHeaderVaultBadge();
+                }
+            }
+
             plants.unshift(newPlant);
             markOnboardingComplete();
             savePlantToDB(newPlant);
@@ -3707,6 +3908,8 @@
             }
 
             document.getElementById('view-dashboard').classList.add('hidden');
+            const vaultView = document.getElementById('view-seed-vault');
+            if (vaultView) vaultView.classList.add('hidden');
             document.getElementById('view-detail').classList.remove('hidden');
             currentCategory = 'all';
             switchDetailTab('logs');
@@ -4705,7 +4908,7 @@
         }
 
         function exportData() {
-            const payload = { version: 2, plants, feedPresets };
+            const payload = { version: 3, plants, feedPresets, seedVault };
             const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -4744,6 +4947,13 @@
                             feedPresets = parsed.feedPresets;
                             persistFeedPresets();
                         }
+                        if (Array.isArray(parsed?.seedVault)) {
+                            const seedMap = new Map(seedVault.map(s => [s.id, s]));
+                            parsed.seedVault.forEach(s => { if (s && s.id) seedMap.set(String(s.id), s); });
+                            seedVault = Array.from(seedMap.values());
+                            saveSeedVaultToStorage();
+                            updateHeaderVaultBadge();
+                        }
 
                         markOnboardingComplete();
                         const onboardingModal = document.getElementById('onboarding-modal');
@@ -4776,6 +4986,8 @@
             }
 
             document.getElementById('view-detail').classList.add('hidden');
+            const vaultView = document.getElementById('view-seed-vault');
+            if (vaultView) vaultView.classList.add('hidden');
             document.getElementById('view-dashboard').classList.remove('hidden');
             renderDashboard();
         }
@@ -4799,8 +5011,700 @@
             handleDeepLinkFromHash();
         });
 
+
+        /* =========================================================================
+           SEED VAULT, MEPHISTO GENETICS LIVE SYNC & QR SCANNER
+           ========================================================================= */
+        const SEED_VAULT_STORAGE_KEY = 'trichome_seed_vault_v1';
+        const MEPHISTO_CACHE_KEY = 'trichome_mephisto_catalog_v1';
+        const MEPHISTO_SYNC_TS_KEY = 'trichome_mephisto_sync_ts';
+
+        // Built-in Mephisto Genetics & boutique autoflower catalog (merged with live Shopify JSON sync)
+        const BUILTIN_MEPHISTO_CATALOG = [
+            { strain: "Double Grape", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Sour Stomper x Grape Crinkle", cycle: "65-70", ratio: "60/40 Indica", aroma: "Sweet grape candy, sour wine, gas", url: "https://eu.mephistogenetics.com/products/double-grape" },
+            { strain: "Mephisto's Wedding", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "(Double Grape x Creme De La Chem) x Wedding Cake", cycle: "70-80", ratio: "65/35 Indica", aroma: "Vanilla cake frosting, chem funk, rubber", url: "https://eu.mephistogenetics.com/products/mephistos-wedding" },
+            { strain: "Walter White", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Krome's The White x Breeding Auto White", cycle: "70-80", ratio: "40/60 Sativa", aroma: "Creamy lemon, floral haze, hash", url: "https://eu.mephistogenetics.com/products/walter-white" },
+            { strain: "Iced 'n' Baked", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Mephisto's Wedding x Gelato #41", cycle: "70-80", ratio: "65/35 Indica", aroma: "Sweet gelato cream, baked pastry, gas", url: "https://eu.mephistogenetics.com/products/iced-n-baked" },
+            { strain: "24 Carat", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Sour Boggle x Breeding Auto Indica", cycle: "60-65", ratio: "100% Indica", aroma: "Sweet coffee, earthy kush, floral", url: "https://eu.mephistogenetics.com/products/24-carat" },
+            { strain: "Sour Stomper", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Grape Stomper OG x Sour Crack", cycle: "60-65", ratio: "50/50 Hybrid", aroma: "Red grape, sour funk, diesel", url: "https://eu.mephistogenetics.com/products/sour-stomper" },
+            { strain: "Creme De La Chem", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Stardawg Illuminati Cut x Chemdogging", cycle: "65-70", ratio: "70/30 Indica", aroma: "Burnt rubber, chemical gas, incense", url: "https://eu.mephistogenetics.com/products/creme-de-la-chem" },
+            { strain: "Forum Stomper", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Girl Scout Cookies (Forum Cut) x Sour Stomper", cycle: "65-75", ratio: "50/50 Hybrid", aroma: "Sweet cookie dough, mint, earthy gas", url: "https://eu.mephistogenetics.com/products/forum-stomper" },
+            { strain: "Toof Decay", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Sweet Tooth 1.2 x Breeding Auto", cycle: "65-75", ratio: "80/20 Indica", aroma: "Sweet blueberry candy, grapefruit", url: "https://eu.mephistogenetics.com/products/toof-decay" },
+            { strain: "Ghost Toof", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Fantasmo Express x Toof Decay", cycle: "70-80", ratio: "50/50 Hybrid", aroma: "Sweet candy, citrus haze, sour", url: "https://eu.mephistogenetics.com/products/ghost-toof" },
+            { strain: "Hubbabubbasmelloscope", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Serious Seeds Bubblegum x Breeding Auto", cycle: "70-80", ratio: "40/60 Sativa", aroma: "Classic pink bubblegum, sweet floral", url: "https://eu.mephistogenetics.com/products/hubbabubbasmelloscope" },
+            { strain: "Mango Smile", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Mango Haze x Toof Decay", cycle: "75-85", ratio: "15/85 Sativa", aroma: "Ripe tropical mango, haze spice", url: "https://eu.mephistogenetics.com/products/mango-smile" },
+            { strain: "Ripley's OG", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Alien OG x Breeding Auto", cycle: "70-80", ratio: "60/40 Indica", aroma: "Pine, lemon fuel, earthy kush", url: "https://eu.mephistogenetics.com/products/ripleys-og" },
+            { strain: "3 Bears OG", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Bear OG (Karma) x Triangle Kush Auto", cycle: "60-70", ratio: "70/30 Indica", aroma: "Watermelon, OG fuel, lemon", url: "https://eu.mephistogenetics.com/products/3-bears-og" },
+            { strain: "Strawberry Nuggets", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Sour Strawberry Kush x 24 Carat", cycle: "65-70", ratio: "85/15 Indica", aroma: "Fresh strawberry jam, earthy kush", url: "https://eu.mephistogenetics.com/products/strawberry-nuggets" },
+            { strain: "Fugue State", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Amnesia Haze (Core Cut) x Walter White", cycle: "65-80", ratio: "35/65 Sativa", aroma: "Zesty citrus haze, sweet spice", url: "https://eu.mephistogenetics.com/products/fugue-state" },
+            { strain: "Skywalker", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "DNA Skywalker Kush x Triangle Kush Auto", cycle: "65-70", ratio: "70/30 Indica", aroma: "Pungent OG fuel, pine, spicy earth", url: "https://eu.mephistogenetics.com/products/skywalker" },
+            { strain: "Grape Walker Kush", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Grape Crinkle x Skywalker", cycle: "65-75", ratio: "60/40 Indica", aroma: "Sweet grape, heavy OG gas", url: "https://eu.mephistogenetics.com/products/grape-walker-kush" },
+            { strain: "Pinot Noir", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Creme De La Chem x Double Grape", cycle: "65-75", ratio: "65/35 Indica", aroma: "Dark red wine, chem funk, grape", url: "https://eu.mephistogenetics.com/products/pinot-noir" },
+            { strain: "Ravenberry", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Jammy Dodgers x Creme De La Chem", cycle: "65-75", ratio: "70/30 Indica", aroma: "Dark berries, chem fuel, sweet", url: "https://eu.mephistogenetics.com/products/ravenberry" },
+            { strain: "Sundae Thumper", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Gelato #45 x Forum Stomper", cycle: "70-80", ratio: "50/50 Hybrid", aroma: "Sweet ice cream, cookie dough, berries", url: "https://eu.mephistogenetics.com/products/sundae-thumper" },
+            { strain: "Oreoz Cookies", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "MephistOreoz x Forum Stomper", cycle: "70-80", ratio: "55/45 Indica", aroma: "Chocolate cookie, cream, fuel", url: "https://eu.mephistogenetics.com/products/oreoz-cookies" },
+            { strain: "MephistOreoz", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Oreoz x Ripley's OG", cycle: "70-80", ratio: "60/40 Indica", aroma: "Creamy chocolate gas, earthy pine", url: "https://eu.mephistogenetics.com/products/mephistoreoz" },
+            { strain: "Hubbabubbasmelloscope x Mephisto's Wedding", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Hubbabubbasmelloscope x Mephisto's Wedding", cycle: "70-80", ratio: "50/50 Hybrid", aroma: "Sweet bubblegum, vanilla frosting", url: "https://eu.mephistogenetics.com" },
+            { strain: "Forum Stomper x Grape Walker Kush", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Forum Stomper x Grape Walker Kush", cycle: "65-75", ratio: "55/45 Indica", aroma: "Grape cookies, OG gas", url: "https://eu.mephistogenetics.com" },
+            { strain: "Mavericks Crush", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Mephisto Freebie Cross", cycle: "65-75", ratio: "50/50 Hybrid", aroma: "Sweet fruit, gas", url: "https://eu.mephistogenetics.com" },
+            { strain: "Sky Commander", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Skywalker x Ripley's OG / Freebie", cycle: "65-75", ratio: "65/35 Indica", aroma: "Heavy OG fuel, pine, lemon", url: "https://eu.mephistogenetics.com" },
+            { strain: "The Naked Gum", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Hubbabubbasmelloscope Cross", cycle: "70-80", ratio: "50/50 Hybrid", aroma: "Sweet bubblegum, floral", url: "https://eu.mephistogenetics.com" }
+        ];
+
+        const DEFAULT_STARTER_VAULT = [
+            { id: 'sv-1', strain: "Double Grape", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Sour Stomper x Grape Crinkle", qty: 5, cycle: "65-70", ratio: "60/40 Indica", aroma: "Sweet grape candy, sour wine, gas", batch: "Artisanal", notes: "Top rosin washer" },
+            { id: 'sv-2', strain: "Mephisto's Wedding", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "(Double Grape x Creme De La Chem) x Wedding Cake", qty: 5, cycle: "70-80", ratio: "65/35 Indica", aroma: "Vanilla frosting, chem funk", batch: "Artisanal", notes: "Dense frosty buds" },
+            { id: 'sv-3', strain: "Walter White", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Krome's The White x Breeding Auto White", qty: 3, cycle: "70-80", ratio: "40/60 Sativa", aroma: "Creamy lemon, floral haze", batch: "Originals", notes: "" },
+            { id: 'sv-4', strain: "Iced 'n' Baked", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Mephisto's Wedding x Gelato #41", qty: 5, cycle: "70-80", ratio: "65/35 Indica", aroma: "Sweet gelato cream, pastry, gas", batch: "Artisanal", notes: "" },
+            { id: 'sv-5', strain: "24 Carat", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Sour Boggle x Breeding Auto Indica", qty: 3, cycle: "60-65", ratio: "100% Indica", aroma: "Sweet coffee, earthy kush", batch: "Originals", notes: "Compact, fast finisher" },
+            { id: 'sv-6', strain: "Hubbabubbasmelloscope x Mephisto's Wedding", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Hubbabubbasmelloscope x Mephisto's Wedding", qty: 5, cycle: "70-80", ratio: "50/50 Hybrid", aroma: "Bubblegum, vanilla cake", batch: "Freebie", notes: "" },
+            { id: 'sv-7', strain: "Forum Stomper x Grape Walker Kush", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Forum Stomper x Grape Walker Kush", qty: 5, cycle: "65-75", ratio: "55/45 Indica", aroma: "Grape cookies, OG gas", batch: "Freebie", notes: "" },
+            { id: 'sv-8', strain: "Mavericks Crush", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Mephisto Limited / Freebie", qty: 5, cycle: "65-75", ratio: "50/50 Hybrid", aroma: "Sweet candy, fuel", batch: "Freebie", notes: "" },
+            { id: 'sv-9', strain: "Sky Commander", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Skywalker Cross", qty: 5, cycle: "65-75", ratio: "65/35 Indica", aroma: "Heavy OG fuel, pine", batch: "Freebie", notes: "" },
+            { id: 'sv-10', strain: "The Naked Gum", breeder: "Mephisto Genetics", type: "Autoflower", genetics: "Hubbabubbasmelloscope Cross", qty: 5, cycle: "70-80", ratio: "50/50 Hybrid", aroma: "Pink bubblegum, sweet", batch: "Freebie", notes: "" },
+            { id: 'sv-11', strain: "Granite Haze F7", breeder: "Speedrun Seeds", type: "Autoflower", genetics: "Granite Runts x Neville's Haze Auto", qty: 5, cycle: "70-80", ratio: "30/70 Sativa", aroma: "Sweet haze, tropical citrus, fuel", batch: "F7", notes: "Vigorous heavy yielder" },
+            { id: 'sv-12', strain: "Frosted Cherry'Os F3", breeder: "Speedrun Seeds", type: "Autoflower", genetics: "Cherry Cookies x Granite Haze", qty: 5, cycle: "65-75", ratio: "50/50 Hybrid", aroma: "Sweet cherry frosting, cookie dough", batch: "F3", notes: "" },
+            { id: 'sv-13', strain: "Froot Fuel Bx1", breeder: "Speedrun Seeds", type: "Autoflower", genetics: "Froot By The Foot x Sour Diesel Auto", qty: 5, cycle: "65-75", ratio: "50/50 Hybrid", aroma: "Fruit punch, sharp diesel", batch: "Bx1", notes: "" },
+            { id: 'sv-14', strain: "Rockslide", breeder: "Speedrun Seeds", type: "Autoflower", genetics: "Granite Haze x Pound Dawg", qty: 5, cycle: "70-80", ratio: "60/40 Indica", aroma: "Earthy gas, sweet berry", batch: "", notes: "" },
+            { id: 'sv-15', strain: "Terp Sneeze", breeder: "Speedrun Seeds", type: "Autoflower", genetics: "Granite Haze x Frosted Cherry'Os", qty: 5, cycle: "65-75", ratio: "50/50 Hybrid", aroma: "Loud candy terps, citrus gas", batch: "", notes: "" },
+            { id: 'sv-16', strain: "Gorilla Zkittlez Auto", breeder: "Advanced Seeds", type: "Autoflower", genetics: "GG#4 x Zkittlez Auto", qty: 3, cycle: "65-75", ratio: "60/40 Indica", aroma: "Tropical fruit candy, earthy pine", batch: "", notes: "" },
+            { id: 'sv-17', strain: "Auto Animal Zookies", breeder: "Advanced Seeds", type: "Autoflower", genetics: "Animal Cookies x Gorilla Glue Auto", qty: 3, cycle: "65-75", ratio: "70/30 Indica", aroma: "Sweet dough, nutty, fuel", batch: "", notes: "" },
+            { id: 'sv-18', strain: "Auto Slurricane", breeder: "Advanced Seeds", type: "Autoflower", genetics: "Do-Si-Dos x Purple Punch Auto", qty: 3, cycle: "65-75", ratio: "75/25 Indica", aroma: "Sweet berries, creamy grape", batch: "", notes: "" }
+        ];
+
+        let seedVault = loadSeedVault();
+        let mephistoCatalog = loadMephistoCatalog();
+        let editingSeedId = null;
+        let vaultStockFilter = 'in_stock'; // 'all' | 'in_stock' | 'empty'
+        let html5QrScanner = null;
+
+        function loadSeedVault() {
+            try {
+                const raw = localStorage.getItem(SEED_VAULT_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) return parsed;
+                }
+            } catch (_) {}
+            // Pre-seed with user's genetics on first load
+            try {
+                localStorage.setItem(SEED_VAULT_STORAGE_KEY, JSON.stringify(DEFAULT_STARTER_VAULT));
+            } catch (_) {}
+            return [...DEFAULT_STARTER_VAULT];
+        }
+
+        function saveSeedVaultToStorage() {
+            try {
+                localStorage.setItem(SEED_VAULT_STORAGE_KEY, JSON.stringify(seedVault));
+            } catch (_) {}
+            updateHeaderVaultBadge();
+        }
+
+        function loadMephistoCatalog() {
+            const map = new Map();
+            BUILTIN_MEPHISTO_CATALOG.forEach(item => map.set(item.strain.toLowerCase(), item));
+            try {
+                const raw = localStorage.getItem(MEPHISTO_CACHE_KEY);
+                if (raw) {
+                    const cached = JSON.parse(raw);
+                    if (Array.isArray(cached)) {
+                        cached.forEach(item => {
+                            if (item && item.strain) {
+                                map.set(item.strain.toLowerCase(), item);
+                            }
+                        });
+                    }
+                }
+            } catch (_) {}
+            return Array.from(map.values());
+        }
+
+        function updateHeaderVaultBadge() {
+            const badge = document.getElementById('header-vault-count');
+            if (!badge) return;
+            const totalSeeds = seedVault.reduce((sum, s) => sum + (Math.max(0, Number(s.qty) || 0)), 0);
+            badge.textContent = totalSeeds;
+        }
+
+        function updateMephistoSyncStatusUI() {
+            const el = document.getElementById('mephisto-sync-status');
+            if (!el) return;
+            const rawTs = localStorage.getItem(MEPHISTO_SYNC_TS_KEY);
+            if (rawTs) {
+                const d = new Date(Number(rawTs));
+                const timeStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+                el.textContent = `Mephisto DB: ${mephistoCatalog.length} strains • Last live sync ${formatDate(d.toISOString())} ${timeStr}`;
+            } else {
+                el.textContent = `Mephisto DB: ${mephistoCatalog.length} strains ready • Tap Sync Mephisto for live store catalog`;
+            }
+        }
+
+        function parseMephistoShopifyProduct(prod) {
+            const title = (prod.title || '').trim();
+            if (!title) return null;
+            const rawHtml = prod.body_html || '';
+            const plainText = rawHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+            let genetics = '';
+            const genMatch = plainText.match(/(?:Genetic Heritage|Lineage|Parents|Cross)[:\s-]+([^.\n]{5,90})/i);
+            if (genMatch) genetics = genMatch[1].trim();
+
+            let cycle = '';
+            const cycleMatch = plainText.match(/(\d{2}\s*(?:-|to)\s*\d{2})\s*days/i);
+            if (cycleMatch) cycle = cycleMatch[1].replace(/\s+/g, '');
+
+            let ratio = '';
+            const ratioMatch = plainText.match(/(\d{1,3}\s*\/\s*\d{1,3}\s*(?:Indica|Sativa|Hybrid)?)/i);
+            if (ratioMatch) ratio = ratioMatch[1].trim();
+
+            let aroma = '';
+            const aromaMatch = plainText.match(/(?:Aroma|Flavour|Flavor|Terpenes)[:\s-]+([^.\n]{5,90})/i);
+            if (aromaMatch) aroma = aromaMatch[1].trim();
+
+            const tags = Array.isArray(prod.tags) ? prod.tags.join(', ') : String(prod.tags || '');
+            const isPhoto = /photoperiod/i.test(title) || /photoperiod/i.test(tags);
+
+            return {
+                strain: title,
+                breeder: 'Mephisto Genetics',
+                type: isPhoto ? 'Photoperiod' : 'Autoflower',
+                genetics,
+                cycle: cycle || '65-75',
+                ratio,
+                aroma,
+                url: prod.handle ? `https://eu.mephistogenetics.com/products/${prod.handle}` : 'https://eu.mephistogenetics.com'
+            };
+        }
+
+        async function syncMephistoLiveCatalog(silent = false) {
+            const btn = document.getElementById('btn-sync-mephisto');
+            const statusEl = document.getElementById('mephisto-sync-status');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = `<span class="animate-spin">🔄</span><span>Syncing...</span>`;
+            }
+            if (statusEl) statusEl.textContent = 'Fetching live catalog from Mephisto Genetics (EU / US)...';
+
+            const endpoints = [
+                'https://eu.mephistogenetics.com/products.json?limit=250',
+                'https://mephistogenetics.com/products.json?limit=250',
+                'https://api.allorigins.win/raw?url=' + encodeURIComponent('https://eu.mephistogenetics.com/products.json?limit=250')
+            ];
+
+            let fetchedProducts = [];
+            for (const url of endpoints) {
+                try {
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), 7000);
+                    const res = await fetch(url, { signal: controller.signal });
+                    clearTimeout(timer);
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (Array.isArray(data?.products) && data.products.length > 0) {
+                            fetchedProducts = data.products;
+                            break;
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            if (fetchedProducts.length > 0) {
+                const map = new Map();
+                BUILTIN_MEPHISTO_CATALOG.forEach(item => map.set(item.strain.toLowerCase(), item));
+                fetchedProducts.forEach(p => {
+                    const parsed = parseMephistoShopifyProduct(p);
+                    if (parsed && parsed.strain && !/merch|sticker|hat|shirt|grinder|plant tag/i.test(parsed.strain)) {
+                        const existing = map.get(parsed.strain.toLowerCase()) || {};
+                        map.set(parsed.strain.toLowerCase(), {
+                            strain: parsed.strain,
+                            breeder: 'Mephisto Genetics',
+                            type: parsed.type || existing.type || 'Autoflower',
+                            genetics: parsed.genetics || existing.genetics || '',
+                            cycle: parsed.cycle || existing.cycle || '65-75',
+                            ratio: parsed.ratio || existing.ratio || '',
+                            aroma: parsed.aroma || existing.aroma || '',
+                            url: parsed.url || existing.url || ''
+                        });
+                    }
+                });
+
+                mephistoCatalog = Array.from(map.values());
+                try {
+                    localStorage.setItem(MEPHISTO_CACHE_KEY, JSON.stringify(mephistoCatalog));
+                    localStorage.setItem(MEPHISTO_SYNC_TS_KEY, String(Date.now()));
+                } catch (_) {}
+
+                // Also enrich existing Mephisto seeds in user's vault that lack genetics/aroma
+                let enrichedCount = 0;
+                seedVault.forEach(s => {
+                    if (/mephisto/i.test(s.breeder || '')) {
+                        const match = mephistoCatalog.find(m => m.strain.toLowerCase() === s.strain.toLowerCase());
+                        if (match) {
+                            if (!s.genetics && match.genetics) { s.genetics = match.genetics; enrichedCount++; }
+                            if (!s.aroma && match.aroma) { s.aroma = match.aroma; enrichedCount++; }
+                            if (!s.cycle && match.cycle) { s.cycle = match.cycle; }
+                            if (!s.ratio && match.ratio) { s.ratio = match.ratio; }
+                        }
+                    }
+                });
+                if (enrichedCount > 0) saveSeedVaultToStorage();
+
+                populateMephistoDatalist();
+                renderSeedVault();
+                if (!silent) {
+                    showDashboardToast(`✅ Synced ${mephistoCatalog.length} strains from Mephisto Genetics!`);
+                }
+            } else {
+                if (!silent && statusEl) {
+                    statusEl.textContent = `Offline/CORS fallback active • ${mephistoCatalog.length} Mephisto strains cached locally`;
+                }
+            }
+
+            updateMephistoSyncStatusUI();
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = `<span>🔄</span><span>Sync Mephisto</span>`;
+            }
+        }
+
+        function populateMephistoDatalist() {
+            const dl = document.getElementById('mephisto-strains-datalist');
+            if (!dl) return;
+            dl.innerHTML = mephistoCatalog
+                .slice()
+                .sort((a, b) => a.strain.localeCompare(b.strain))
+                .map(m => `<option value="${escapeHtml(m.strain)}">${escapeHtml(m.genetics || 'Mephisto Genetics')}</option>`)
+                .join('');
+        }
+
+        function handleMephistoLookupInput(val) {
+            const query = (val || '').trim().toLowerCase();
+            if (!query) return;
+            const match = mephistoCatalog.find(m => m.strain.toLowerCase() === query);
+            if (match) {
+                document.getElementById('seed-strain').value = match.strain;
+                document.getElementById('seed-breeder').value = match.breeder || 'Mephisto Genetics';
+                document.getElementById('seed-type').value = match.type || 'Autoflower';
+                if (match.genetics) document.getElementById('seed-genetics').value = match.genetics;
+                if (match.cycle) document.getElementById('seed-cycle').value = match.cycle;
+                if (match.ratio) document.getElementById('seed-ratio').value = match.ratio;
+                if (match.aroma) document.getElementById('seed-aroma').value = match.aroma;
+            }
+        }
+
+        function openSeedVaultView() {
+            activePlantId = null;
+            closePlantActionsMenu();
+            hideAllModalsDOM();
+
+            try {
+                history.pushState({ view: 'vault', depth: 1 }, '', '#vault');
+            } catch (_) {}
+
+            document.getElementById('view-dashboard').classList.add('hidden');
+            document.getElementById('view-detail').classList.add('hidden');
+            document.getElementById('view-seed-vault').classList.remove('hidden');
+
+            updateMephistoSyncStatusUI();
+            renderSeedVault();
+        }
+
+        function setVaultStockFilter(filterVal) {
+            vaultStockFilter = filterVal;
+            renderSeedVault();
+        }
+
+        function renderSeedVault() {
+            const container = document.getElementById('seed-vault-container');
+            const totalPills = document.getElementById('vault-total-pills');
+            const filterPills = document.getElementById('vault-filter-pills');
+            const breederSelect = document.getElementById('vault-breeder-filter');
+            const searchInput = document.getElementById('vault-search-input');
+            if (!container) return;
+
+            const totalSeeds = seedVault.reduce((sum, s) => sum + Math.max(0, Number(s.qty) || 0), 0);
+            const inStockPacks = seedVault.filter(s => (Number(s.qty) || 0) > 0).length;
+            const emptyPacks = seedVault.filter(s => (Number(s.qty) || 0) === 0).length;
+
+            if (totalPills) {
+                totalPills.innerHTML = `
+                    <span class="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-xl font-black">${totalSeeds} seeds</span>
+                    <span class="bg-[#090a0f] text-slate-300 border border-[#1e2336] px-2.5 py-1 rounded-xl font-semibold">${seedVault.length} strains</span>
+                `;
+            }
+
+            if (filterPills) {
+                const opts = [
+                    { key: 'in_stock', label: `In Stock (${inStockPacks})` },
+                    { key: 'all', label: `All (${seedVault.length})` },
+                    { key: 'empty', label: `Out of Stock (${emptyPacks})` }
+                ];
+                filterPills.innerHTML = opts.map(o => {
+                    const active = vaultStockFilter === o.key;
+                    const cls = active
+                        ? 'bg-emerald-600 text-white border-emerald-500 font-bold'
+                        : 'bg-[#090a0f] text-slate-400 border-[#1e2336] hover:text-slate-200 font-semibold';
+                    return `<button type="button" onclick="setVaultStockFilter('${o.key}')" class="border px-3 py-1 rounded-full text-xs transition ${cls}">${o.label}</button>`;
+                }).join('');
+            }
+
+            // Populate breeder dropdown
+            const currentBreeder = breederSelect ? breederSelect.value : 'all';
+            const breeders = [...new Set(seedVault.map(s => (s.breeder || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+            if (breederSelect) {
+                breederSelect.innerHTML = `<option value="all">All Breeders (${breeders.length})</option>` + breeders.map(b =>
+                    `<option value="${escapeHtml(b)}" ${currentBreeder === b ? 'selected' : ''}>${escapeHtml(b)}</option>`
+                ).join('');
+            }
+
+            const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+            const bFilter = breederSelect ? breederSelect.value : 'all';
+
+            const filtered = seedVault.filter(s => {
+                const qty = Number(s.qty) || 0;
+                if (vaultStockFilter === 'in_stock' && qty <= 0) return false;
+                if (vaultStockFilter === 'empty' && qty > 0) return false;
+                if (bFilter !== 'all' && (s.breeder || '').trim() !== bFilter) return false;
+                if (q) {
+                    const hay = `${s.strain} ${s.breeder} ${s.genetics} ${s.aroma} ${s.batch} ${s.notes}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="uis-card rounded-2xl p-6 text-center text-xs text-slate-400">No seeds match this filter. Tap <strong class="text-white">+ Add Seed</strong> to add genetics to your vault.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(seed => {
+                const qty = Math.max(0, Number(seed.qty) || 0);
+                const qtyBadgeCls = qty === 0
+                    ? 'bg-red-500/15 text-red-300 border-red-500/30'
+                    : (qty <= 2 ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30');
+
+                return `
+                    <div class="uis-card uis-card-hover rounded-2xl p-3.5 shadow-xl space-y-2.5 transition">
+                        <div class="flex justify-between items-start gap-2.5">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <h3 class="text-sm sm:text-[15px] font-black text-white leading-tight">${escapeHtml(seed.strain)}</h3>
+                                    ${seed.batch ? `<span class="bg-purple-500/15 text-purple-300 border border-purple-500/25 px-2 py-0.5 rounded-md text-[10px] font-bold">${escapeHtml(seed.batch)}</span>` : ''}
+                                </div>
+                                <div class="text-[11px] text-blue-300 font-semibold mt-0.5 flex flex-wrap items-center gap-1.5">
+                                    <span>${escapeHtml(seed.breeder || 'Unknown Breeder')}</span>
+                                    <span class="text-slate-600">•</span>
+                                    <span class="text-slate-300">${escapeHtml(seed.type || 'Autoflower')}</span>
+                                    ${seed.cycle ? `<span class="text-slate-600">•</span><span class="text-slate-400">⏱️ ${escapeHtml(seed.cycle)}d</span>` : ''}
+                                    ${seed.ratio ? `<span class="text-slate-600">•</span><span class="text-slate-400">${escapeHtml(seed.ratio)}</span>` : ''}
+                                </div>
+                                ${seed.genetics ? `<div class="text-[11px] text-emerald-300/90 font-medium mt-1">🧬 ${escapeHtml(seed.genetics)}</div>` : ''}
+                                ${seed.aroma ? `<div class="text-[11px] text-slate-400 mt-0.5">👃 ${escapeHtml(seed.aroma)}</div>` : ''}
+                                ${seed.notes ? `<div class="text-[11px] text-slate-400 italic mt-0.5">💬 ${escapeHtml(seed.notes)}</div>` : ''}
+                            </div>
+
+                            <!-- Seed Counter Controls -->
+                            <div class="flex flex-col items-end gap-1.5 shrink-0">
+                                <div class="flex items-center gap-1 bg-[#090a0f] border border-[#1e2336] rounded-xl p-1">
+                                    <button type="button" onclick="adjustSeedQty('${seed.id}', -1)" class="w-6 h-6 rounded-lg bg-[#181d2e] hover:bg-[#22283d] text-slate-300 font-bold text-xs flex items-center justify-center transition">−</button>
+                                    <span class="px-2 py-0.5 rounded-md border text-xs font-black ${qtyBadgeCls}">${qty}</span>
+                                    <button type="button" onclick="adjustSeedQty('${seed.id}', 1)" class="w-6 h-6 rounded-lg bg-[#181d2e] hover:bg-[#22283d] text-slate-300 font-bold text-xs flex items-center justify-center transition">+</button>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="openSeedModal('${seed.id}')" class="text-slate-400 hover:text-blue-400 text-xs px-1" title="Edit Seed">✏️</button>
+                                    <button type="button" onclick="deleteSeedEntry('${seed.id}')" class="text-slate-500 hover:text-red-400 text-xs px-1" title="Delete Seed">🗑️</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-1.5 border-t border-[#1e2336] flex justify-between items-center gap-2">
+                            <span class="text-[10px] text-slate-500">${qty > 0 ? 'Ready to germinate' : 'Out of stock'}</span>
+                            <button type="button" onclick="plantSeedFromVault('${seed.id}')" class="bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/35 px-3 py-1.5 rounded-xl text-[11px] font-bold uppercase tracking-wider transition flex items-center gap-1.5">
+                                <span>🌱</span>
+                                <span>Plant Now (-1 Seed)</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function adjustSeedQty(seedId, delta) {
+            const seed = seedVault.find(s => s.id === String(seedId));
+            if (!seed) return;
+            seed.qty = Math.max(0, (Number(seed.qty) || 0) + delta);
+            saveSeedVaultToStorage();
+            renderSeedVault();
+        }
+
+        function openSeedModal(seedId = null, prefillObj = null) {
+            editingSeedId = seedId ? String(seedId) : null;
+            populateMephistoDatalist();
+
+            const titleEl = document.getElementById('seed-modal-title');
+            const btnEl = document.getElementById('btn-save-seed');
+            document.getElementById('mephisto-lookup-input').value = '';
+
+            if (editingSeedId) {
+                const seed = seedVault.find(s => s.id === editingSeedId);
+                if (!seed) return;
+                titleEl.textContent = '✏️ Edit Vault Seed';
+                btnEl.textContent = 'Update Seed';
+                document.getElementById('seed-strain').value = seed.strain || '';
+                document.getElementById('seed-breeder').value = seed.breeder || '';
+                document.getElementById('seed-type').value = seed.type || 'Autoflower';
+                document.getElementById('seed-genetics').value = seed.genetics || '';
+                document.getElementById('seed-qty').value = seed.qty ?? 5;
+                document.getElementById('seed-cycle').value = seed.cycle || '';
+                document.getElementById('seed-ratio').value = seed.ratio || '';
+                document.getElementById('seed-aroma').value = seed.aroma || '';
+                document.getElementById('seed-batch').value = seed.batch || '';
+                document.getElementById('seed-notes').value = seed.notes || '';
+            } else {
+                titleEl.textContent = '🧬 Add Seed to Vault';
+                btnEl.textContent = 'Save Seed';
+                document.getElementById('seed-strain').value = prefillObj?.strain || '';
+                document.getElementById('seed-breeder').value = prefillObj?.breeder || '';
+                document.getElementById('seed-type').value = prefillObj?.type || 'Autoflower';
+                document.getElementById('seed-genetics').value = prefillObj?.genetics || '';
+                document.getElementById('seed-qty').value = prefillObj?.qty ?? 5;
+                document.getElementById('seed-cycle').value = prefillObj?.cycle || '';
+                document.getElementById('seed-ratio').value = prefillObj?.ratio || '';
+                document.getElementById('seed-aroma').value = prefillObj?.aroma || '';
+                document.getElementById('seed-batch').value = prefillObj?.batch || '';
+                document.getElementById('seed-notes').value = prefillObj?.notes || '';
+            }
+
+            document.getElementById('seed-modal').classList.remove('hidden');
+            pushModalHistory('seed-modal');
+        }
+
+        function closeSeedModal() {
+            editingSeedId = null;
+            document.getElementById('seed-modal').classList.add('hidden');
+            popModalHistoryIfActive('seed-modal');
+        }
+
+        function saveSeedEntry() {
+            const strain = document.getElementById('seed-strain').value.trim();
+            if (!strain) {
+                alert('Please enter a strain name.');
+                return;
+            }
+
+            const entry = {
+                id: editingSeedId || ('sv-' + Date.now()),
+                strain,
+                breeder: document.getElementById('seed-breeder').value.trim(),
+                type: document.getElementById('seed-type').value,
+                genetics: document.getElementById('seed-genetics').value.trim(),
+                qty: Math.max(0, parseInt(document.getElementById('seed-qty').value, 10) || 0),
+                cycle: document.getElementById('seed-cycle').value.trim(),
+                ratio: document.getElementById('seed-ratio').value.trim(),
+                aroma: document.getElementById('seed-aroma').value.trim(),
+                batch: document.getElementById('seed-batch').value.trim(),
+                notes: document.getElementById('seed-notes').value.trim()
+            };
+
+            if (editingSeedId) {
+                const idx = seedVault.findIndex(s => s.id === editingSeedId);
+                if (idx !== -1) seedVault[idx] = entry;
+            } else {
+                seedVault.unshift(entry);
+            }
+
+            saveSeedVaultToStorage();
+            closeSeedModal();
+            renderSeedVault();
+        }
+
+        function deleteSeedEntry(seedId) {
+            if (!confirm('Remove this strain from your Seed Vault?')) return;
+            seedVault = seedVault.filter(s => s.id !== String(seedId));
+            saveSeedVaultToStorage();
+            renderSeedVault();
+        }
+
+        function plantSeedFromVault(seedId) {
+            const seed = seedVault.find(s => s.id === String(seedId));
+            if (!seed) return;
+
+            if ((Number(seed.qty) || 0) > 0) {
+                seed.qty = Number(seed.qty) - 1;
+                saveSeedVaultToStorage();
+            }
+
+            const newPlant = normalizePlant({
+                id: Date.now().toString(),
+                strain: seed.strain,
+                breeder: seed.breeder || '',
+                genetics: seed.genetics || '',
+                type: seed.type || 'Autoflower',
+                date: getTodayStr(),
+                sproutedDate: null,
+                harvestedDate: null,
+                rating: 8.0,
+                lastWatered: null,
+                metrics: [],
+                curingLogs: [],
+                pressLogs: [],
+                hashLogs: [],
+                stages: {},
+                trichomes: { clear: 0, cloudy: 80, amber: 20 },
+                yieldData: { wet: '', dry: '', rosin: '' },
+                sensory: { flavors: [], loudness: 3, effects: [], notes: '' }
+            });
+
+            plants.unshift(newPlant);
+            markOnboardingComplete();
+            savePlantToDB(newPlant);
+            openDetail(newPlant.id);
+            openNewPlantTagPrompt(newPlant.id);
+        }
+
+        function populateNewPlantVaultSelect() {
+            const select = document.getElementById('new-plant-vault-select');
+            const hiddenId = document.getElementById('selected-vault-seed-id');
+            if (!select) return;
+            if (hiddenId) hiddenId.value = '';
+
+            const available = seedVault.filter(s => (Number(s.qty) || 0) > 0);
+            select.innerHTML = `<option value="">-- Select from Seed Vault (${available.length} available) or type below --</option>` +
+                available.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.strain)} (${escapeHtml(s.breeder || 'Unknown')} • ${s.qty} left)</option>`).join('');
+        }
+
+        function prefillPlantFromVault(seedId) {
+            const hiddenId = document.getElementById('selected-vault-seed-id');
+            if (hiddenId) hiddenId.value = seedId || '';
+            if (!seedId) return;
+
+            const seed = seedVault.find(s => s.id === String(seedId));
+            if (!seed) return;
+
+            document.getElementById('strain-input').value = seed.strain || '';
+            document.getElementById('breeder-input').value = seed.breeder || '';
+            document.getElementById('genetics-input').value = seed.genetics || '';
+            document.getElementById('plant-type-input').value = seed.type || 'Autoflower';
+        }
+
+        /* --- Live QR & Barcode Scanner --- */
+        function openQrScannerModal() {
+            const modal = document.getElementById('qr-scanner-modal');
+            const statusEl = document.getElementById('qr-scan-status');
+            if (!modal) return;
+
+            modal.classList.remove('hidden');
+            pushModalHistory('qr-scanner-modal');
+            if (statusEl) {
+                statusEl.textContent = 'Starting rear camera...';
+                statusEl.className = 'bg-[#090a0f] border border-[#1e2336] rounded-xl p-3 text-xs text-blue-300 text-center animate-pulse';
+            }
+
+            startQrScanner();
+        }
+
+        function closeQrScannerModal() {
+            stopQrScanner();
+            const modal = document.getElementById('qr-scanner-modal');
+            if (modal) modal.classList.add('hidden');
+            popModalHistoryIfActive('qr-scanner-modal');
+        }
+
+        function stopQrScanner() {
+            if (html5QrScanner) {
+                try {
+                    html5QrScanner.stop().then(() => {
+                        try { html5QrScanner.clear(); } catch (_) {}
+                    }).catch(() => {});
+                } catch (_) {}
+                html5QrScanner = null;
+            }
+        }
+
+        function startQrScanner() {
+            stopQrScanner();
+            const statusEl = document.getElementById('qr-scan-status');
+            if (typeof Html5Qrcode === 'undefined') {
+                if (statusEl) {
+                    statusEl.textContent = 'QR scanner library could not load offline. Connect to internet once to cache it.';
+                    statusEl.className = 'bg-[#090a0f] border border-red-500/30 rounded-xl p-3 text-xs text-red-400 text-center';
+                }
+                return;
+            }
+
+            html5QrScanner = new Html5Qrcode("qr-reader");
+            html5QrScanner.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 220, height: 220 } },
+                (decodedText) => {
+                    handleQrCodeScanned(decodedText);
+                },
+                () => {}
+            ).then(() => {
+                if (statusEl) {
+                    statusEl.textContent = 'Scanning... Hold QR code inside the frame';
+                    statusEl.className = 'bg-[#090a0f] border border-[#1e2336] rounded-xl p-3 text-xs text-emerald-300 text-center';
+                }
+            }).catch((err) => {
+                if (statusEl) {
+                    statusEl.textContent = `Camera unavailable: ${err?.message || 'Please allow camera permissions over HTTPS.'}`;
+                    statusEl.className = 'bg-[#090a0f] border border-red-500/30 rounded-xl p-3 text-xs text-red-400 text-center';
+                }
+            });
+        }
+
+        function handleQrCodeScanned(rawText) {
+            const text = (rawText || '').trim();
+            if (!text) return;
+
+            stopQrScanner();
+            if (navigator.vibrate) navigator.vibrate(80);
+            document.getElementById('qr-scanner-modal').classList.add('hidden');
+
+            // Case 1: Trichome Tracker Plant Deep Link (#plant=...)
+            if (text.includes('#plant=')) {
+                const plantId = decodeURIComponent(text.split('#plant=')[1].split('&')[0]);
+                const matchedPlant = plants.find(p => p.id === plantId);
+                if (matchedPlant) {
+                    openDetail(matchedPlant.id, true);
+                    return;
+                }
+            }
+
+            // Case 2: Mephisto Genetics URL or Strain Match
+            const lower = text.toLowerCase();
+            let matchedCatalog = mephistoCatalog.find(m =>
+                (m.url && lower.includes(m.url.toLowerCase().replace(/^https?:\/\//, ''))) ||
+                lower.includes(m.strain.toLowerCase())
+            );
+
+            if (!matchedCatalog && lower.includes('mephistogenetics')) {
+                const slug = text.split('/').filter(Boolean).pop() || '';
+                const cleanName = slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                matchedCatalog = {
+                    strain: cleanName || 'Mephisto Strain',
+                    breeder: 'Mephisto Genetics',
+                    type: 'Autoflower',
+                    genetics: '',
+                    cycle: '65-75',
+                    ratio: '',
+                    aroma: ''
+                };
+            }
+
+            openSeedVaultView();
+            if (matchedCatalog) {
+                openSeedModal(null, { ...matchedCatalog, qty: 5 });
+                showDashboardToast(`🧬 Matched Mephisto strain: ${matchedCatalog.strain}`);
+            } else {
+                openSeedModal(null, { strain: text.slice(0, 60), qty: 5 });
+            }
+        }
+
         window.onload = async () => {
             setDefaultDate();
+            updateHeaderVaultBadge();
+            populateMephistoDatalist();
             await initDB();
             await handleDeepLinkFromHash();
         };
