@@ -941,20 +941,25 @@
     </div>
 
     <!-- Lightbox Modal -->
-    <div id="lightbox-modal" class="fixed inset-0 bg-black/95 backdrop-blur-md hidden z-50 flex flex-col items-center justify-center p-3 overflow-y-auto" onclick="closeLightbox()">
-        <div class="w-full max-w-2xl flex justify-between items-center mb-2 z-50" onclick="event.stopPropagation()">
+    <div id="lightbox-modal" class="fixed inset-0 bg-black/95 backdrop-blur-md hidden z-50 flex flex-col items-center justify-between p-3 overflow-hidden" onclick="closeLightbox()">
+        <div class="w-full max-w-3xl flex flex-wrap justify-between items-center gap-2 z-50 shrink-0" onclick="event.stopPropagation()">
             <div id="lightbox-meta" class="text-[11px] text-slate-300 font-semibold uppercase tracking-wider bg-[#12151f]/90 border border-[#1e2336] px-3 py-1.5 rounded-xl"></div>
-            <div class="flex items-center gap-2">
-                <button type="button" id="btn-lightbox-edit" onclick="toggleLightboxEdit()" class="bg-[#181d2e] hover:bg-[#22283d] text-blue-300 border border-blue-500/30 px-3 py-1.5 rounded-xl text-xs font-bold transition">✏️ Edit Photo</button>
-                <button type="button" onclick="closeLightbox()" class="bg-[#12151f] border border-[#1e2336] text-white rounded-full w-9 h-9 flex items-center justify-center text-base transition">✕</button>
+            <div class="flex items-center gap-1.5">
+                <div class="flex items-center bg-[#12151f]/95 border border-[#1e2336] rounded-xl p-0.5">
+                    <button type="button" onclick="zoomLightboxBy(-0.5)" class="w-7 h-7 flex items-center justify-center text-slate-300 hover:text-white hover:bg-[#181d2e] rounded-lg text-sm font-bold transition" title="Zoom Out">−</button>
+                    <button type="button" id="lightbox-zoom-badge" onclick="resetLightboxZoom()" class="px-2 h-7 text-[11px] font-bold text-emerald-300 hover:text-white transition" title="Reset Zoom">1.0x</button>
+                    <button type="button" onclick="zoomLightboxBy(0.5)" class="w-7 h-7 flex items-center justify-center text-slate-300 hover:text-white hover:bg-[#181d2e] rounded-lg text-sm font-bold transition" title="Zoom In">+</button>
+                </div>
+                <button type="button" id="btn-lightbox-edit" onclick="toggleLightboxEdit()" class="bg-[#181d2e] hover:bg-[#22283d] text-blue-300 border border-blue-500/30 px-2.5 py-1.5 rounded-xl text-xs font-bold transition">✏️ Edit</button>
+                <button type="button" onclick="closeLightbox()" class="bg-[#12151f] border border-[#1e2336] text-white rounded-full w-8 h-8 flex items-center justify-center text-sm transition">✕</button>
             </div>
         </div>
 
-        <div class="relative max-w-full flex items-center justify-center" onclick="event.stopPropagation()">
-            <img id="lightbox-img" class="max-w-full max-h-[68vh] object-contain rounded-xl shadow-2xl transition-transform duration-200">
+        <div id="lightbox-viewport" class="relative w-full flex-1 my-2 flex items-center justify-center overflow-hidden touch-none select-none cursor-zoom-in" onclick="event.stopPropagation()">
+            <img id="lightbox-img" draggable="false" class="max-w-full max-h-[72vh] object-contain rounded-xl shadow-2xl will-change-transform select-none pointer-events-none" style="transform-origin: center center;">
         </div>
 
-        <p id="lightbox-comment" class="text-xs text-slate-300 mt-2.5 text-center max-w-md px-4 uis-card py-2 rounded-xl whitespace-pre-wrap" onclick="event.stopPropagation()"></p>
+        <p id="lightbox-comment" class="text-xs text-slate-300 mb-1 text-center max-w-md px-4 uis-card py-2 rounded-xl whitespace-pre-wrap shrink-0 z-40" onclick="event.stopPropagation()"></p>
 
         <div id="lightbox-edit-panel" class="hidden w-full max-w-md uis-card rounded-2xl p-4 mt-3 space-y-3 border border-blue-500/30 shadow-2xl" onclick="event.stopPropagation()">
             <div class="text-xs font-bold uppercase tracking-[0.15em] text-blue-300">Edit Photo Details</div>
@@ -2635,10 +2640,11 @@
                 const stageName = shortCategories[slot.stageKey] || slot.stageKey;
                 return `
                     <div class="uis-card rounded-2xl overflow-hidden flex flex-col border border-[#2a324d]">
-                        <div class="relative aspect-[3/4] sm:aspect-square bg-[#090a0f]">
-                            <img src="${slot.image}" class="w-full h-full object-cover">
+                        <div onclick="openCompareSlotZoom(${idx})" class="relative aspect-[3/4] sm:aspect-square bg-[#090a0f] cursor-zoom-in group">
+                            <img src="${slot.image}" class="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105">
                             <span class="absolute top-2 left-2 ${tagColor} text-white font-black text-xs px-2 py-0.5 rounded-lg shadow">${tagLetter}</span>
                             ${slot.ageBadge ? `<span class="absolute top-2 right-2 bg-black/80 text-white border border-white/15 px-2 py-0.5 rounded-lg text-[10px] font-bold">${escapeHtml(slot.ageBadge)}</span>` : ''}
+                            <span class="absolute bottom-2 right-2 bg-black/75 text-white/90 border border-white/15 px-2 py-0.5 rounded-lg text-[10px] font-semibold">🔍 Zoom</span>
                         </div>
                         <div class="p-3 space-y-1 text-xs">
                             <div class="font-bold text-white truncate">${escapeHtml(slot.strain)}</div>
@@ -4206,7 +4212,7 @@
                     img.onerror = () => reject(new Error('Invalid image file'));
                     img.onload = function() {
                         const canvas = document.createElement('canvas');
-                        const MAX_SIZE = 1280;
+                        const MAX_SIZE = 2048;
                         let width = img.width;
                         let height = img.height;
 
@@ -4296,7 +4302,197 @@
             renderDetail();
         }
 
-        /* --- Lightbox & Photo Editing --- */
+        /* --- Lightbox Zoom, Pan & Photo Editing --- */
+        let lbScale = 1;
+        let lbPanX = 0;
+        let lbPanY = 0;
+        let lbIsDragging = false;
+        let lbStartX = 0;
+        let lbStartY = 0;
+        let lbLastTapTime = 0;
+        let lbPinchStartDist = 0;
+        let lbPinchStartScale = 1;
+        let lbMoveThresholdPassed = false;
+        const LB_MIN_SCALE = 1;
+        const LB_MAX_SCALE = 6;
+
+        function applyLightboxTransform(animate = false) {
+            const img = document.getElementById('lightbox-img');
+            const vp = document.getElementById('lightbox-viewport');
+            const badge = document.getElementById('lightbox-zoom-badge');
+            if (!img) return;
+
+            if (lbScale <= 1) {
+                lbScale = 1;
+                lbPanX = 0;
+                lbPanY = 0;
+            } else if (vp) {
+                const maxOffsetX = (vp.clientWidth * (lbScale - 1)) / 2 + 60;
+                const maxOffsetY = (vp.clientHeight * (lbScale - 1)) / 2 + 60;
+                lbPanX = Math.max(-maxOffsetX, Math.min(maxOffsetX, lbPanX));
+                lbPanY = Math.max(-maxOffsetY, Math.min(maxOffsetY, lbPanY));
+            }
+
+            img.style.transition = animate ? 'transform 0.18s ease-out' : 'none';
+            img.style.transform = `translate3d(${lbPanX}px, ${lbPanY}px, 0) scale(${lbScale})`;
+
+            if (vp) {
+                vp.classList.toggle('cursor-zoom-in', lbScale === 1);
+                vp.classList.toggle('cursor-grab', lbScale > 1 && !lbIsDragging);
+                vp.classList.toggle('cursor-grabbing', lbScale > 1 && lbIsDragging);
+            }
+            if (badge) {
+                badge.textContent = `${lbScale.toFixed(1)}x`;
+            }
+        }
+
+        function resetLightboxZoom(animate = true) {
+            lbScale = 1;
+            lbPanX = 0;
+            lbPanY = 0;
+            applyLightboxTransform(animate);
+        }
+
+        function zoomLightboxBy(delta) {
+            lbScale = Math.max(LB_MIN_SCALE, Math.min(LB_MAX_SCALE, Math.round((lbScale + delta) * 10) / 10));
+            applyLightboxTransform(true);
+        }
+
+        function toggleLightboxDoubleTapZoom(clientX, clientY) {
+            const vp = document.getElementById('lightbox-viewport');
+            if (lbScale > 1) {
+                resetLightboxZoom(true);
+            } else {
+                lbScale = 2.8;
+                if (vp) {
+                    const rect = vp.getBoundingClientRect();
+                    const centerX = rect.left + rect.width / 2;
+                    const centerY = rect.top + rect.height / 2;
+                    lbPanX = (centerX - clientX) * 1.4;
+                    lbPanY = (centerY - clientY) * 1.4;
+                }
+                applyLightboxTransform(true);
+            }
+        }
+
+        (function initLightboxGestures() {
+            const vp = document.getElementById('lightbox-viewport');
+            if (!vp) return;
+
+            vp.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomStep = e.deltaY < 0 ? 0.35 : -0.35;
+                const prevScale = lbScale;
+                const nextScale = Math.max(LB_MIN_SCALE, Math.min(LB_MAX_SCALE, lbScale + zoomStep));
+                if (nextScale !== prevScale) {
+                    const rect = vp.getBoundingClientRect();
+                    const offsetX = e.clientX - (rect.left + rect.width / 2);
+                    const offsetY = e.clientY - (rect.top + rect.height / 2);
+                    const ratio = nextScale / prevScale;
+                    lbPanX = offsetX - (offsetX - lbPanX) * ratio;
+                    lbPanY = offsetY - (offsetY - lbPanY) * ratio;
+                    lbScale = nextScale;
+                    applyLightboxTransform(false);
+                }
+            }, { passive: false });
+
+            vp.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                lbIsDragging = true;
+                lbMoveThresholdPassed = false;
+                lbStartX = e.clientX - lbPanX;
+                lbStartY = e.clientY - lbPanY;
+                applyLightboxTransform(false);
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!lbIsDragging) return;
+                const dx = (e.clientX - lbStartX) - lbPanX;
+                const dy = (e.clientY - lbStartY) - lbPanY;
+                if (Math.hypot(dx, dy) > 4) lbMoveThresholdPassed = true;
+                if (lbScale > 1) {
+                    lbPanX = e.clientX - lbStartX;
+                    lbPanY = e.clientY - lbStartY;
+                    applyLightboxTransform(false);
+                }
+            });
+
+            window.addEventListener('mouseup', (e) => {
+                if (!lbIsDragging) return;
+                lbIsDragging = false;
+                if (!lbMoveThresholdPassed && e.target === vp) {
+                    toggleLightboxDoubleTapZoom(e.clientX, e.clientY);
+                } else {
+                    applyLightboxTransform(false);
+                }
+            });
+
+            vp.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 2) {
+                    lbIsDragging = false;
+                    const t1 = e.touches[0];
+                    const t2 = e.touches[1];
+                    lbPinchStartDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+                    lbPinchStartScale = lbScale;
+                } else if (e.touches.length === 1) {
+                    const t = e.touches[0];
+                    lbIsDragging = true;
+                    lbMoveThresholdPassed = false;
+                    lbStartX = t.clientX - lbPanX;
+                    lbStartY = t.clientY - lbPanY;
+                }
+            }, { passive: false });
+
+            vp.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (e.touches.length === 2 && lbPinchStartDist > 0) {
+                    const t1 = e.touches[0];
+                    const t2 = e.touches[1];
+                    const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+                    const rawScale = lbPinchStartScale * (dist / lbPinchStartDist);
+                    lbScale = Math.max(LB_MIN_SCALE, Math.min(LB_MAX_SCALE, rawScale));
+                    applyLightboxTransform(false);
+                } else if (e.touches.length === 1 && lbIsDragging) {
+                    const t = e.touches[0];
+                    const dx = (t.clientX - lbStartX) - lbPanX;
+                    const dy = (t.clientY - lbStartY) - lbPanY;
+                    if (Math.hypot(dx, dy) > 6) lbMoveThresholdPassed = true;
+                    if (lbScale > 1) {
+                        lbPanX = t.clientX - lbStartX;
+                        lbPanY = t.clientY - lbStartY;
+                        applyLightboxTransform(false);
+                    }
+                }
+            }, { passive: false });
+
+            vp.addEventListener('touchend', (e) => {
+                if (e.touches.length < 2) {
+                    lbPinchStartDist = 0;
+                }
+                if (e.touches.length === 0) {
+                    const wasDrag = lbMoveThresholdPassed;
+                    lbIsDragging = false;
+                    if (!wasDrag && e.changedTouches.length === 1) {
+                        const now = Date.now();
+                        const t = e.changedTouches[0];
+                        if (now - lbLastTapTime < 300) {
+                            toggleLightboxDoubleTapZoom(t.clientX, t.clientY);
+                            lbLastTapTime = 0;
+                        } else {
+                            lbLastTapTime = now;
+                        }
+                    }
+                }
+            });
+        })();
+
+        function openCompareSlotZoom(slotIdx) {
+            const slot = compareSelection[slotIdx];
+            if (!slot) return;
+            openLightbox(slot.stageKey, slot.index, slot.plantId);
+        }
+
         function openLightbox(stageKey, index, customPlantId = null) {
             const targetPlantId = customPlantId || activePlantId;
             const plant = plants.find(p => p.id === targetPlantId);
@@ -4305,6 +4501,7 @@
 
             lightboxStageKey = stageKey;
             lightboxIndex = index;
+            resetLightboxZoom(false);
 
             document.getElementById('lightbox-img').src = item.image;
             const commentEl = document.getElementById('lightbox-comment');
