@@ -85,27 +85,29 @@
             </div>
 
             <!-- Tent & Reservoir Live Telemetry Strip -->
-            <div id="tent-status-card" class="hidden uis-card rounded-2xl p-3.5 shadow-xl space-y-2 border border-[#1e2336]">
+            <div id="tent-status-card" class="hidden uis-card rounded-xl px-3 py-2.5 space-y-1.5 border border-[#1e2336]">
                 <div class="flex justify-between items-center">
-                    <span class="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400 flex items-center gap-1.5">
+                    <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 flex items-center gap-1.5">
                         <span>⛺</span>
-                        <span>Latest Tent & Reservoir</span>
+                        <span>Tent & Reservoir</span>
                     </span>
-                    <span id="tent-status-updated" class="text-[10px] text-slate-500 font-semibold"></span>
+                    <div class="flex items-center gap-2">
+                        <span id="tent-status-updated" class="text-[10px] text-slate-500 font-semibold"></span>
+                        <button type="button" onclick="openBatchMetricsModal()" class="text-[10px] font-bold text-emerald-400 hover:text-emerald-300 uppercase tracking-wider">+ Log</button>
+                    </div>
                 </div>
-                <div id="tent-status-pills" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+                <div id="tent-status-pills" class="flex flex-wrap gap-1 text-[10px]"></div>
             </div>
 
             <div>
-                <div id="dashboard-action-buttons" class="grid grid-cols-3 gap-2">
-                    <button type="button" id="toggle-new-plant-btn" onclick="toggleNewPlantForm()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider py-3.5 px-2 rounded-2xl transition shadow-lg shadow-blue-900/30">+ Add Plant</button>
-                    <button type="button" id="open-batch-log-btn" onclick="openBatchMetricsModal()" class="w-full bg-[#12151f] hover:bg-[#181d2e] text-emerald-300 border border-emerald-500/30 font-bold text-xs uppercase tracking-wider py-3.5 px-2 rounded-2xl transition shadow-lg flex items-center justify-center gap-1.5">
+                <div id="dashboard-action-buttons" class="grid grid-cols-2 gap-2">
+                    <button type="button" id="toggle-new-plant-btn" onclick="toggleNewPlantForm()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] uppercase tracking-wider py-2.5 px-3 rounded-xl transition shadow-md shadow-blue-900/25 flex items-center justify-center gap-1.5">
+                        <span class="text-sm leading-none">+</span>
+                        <span>Add Plant</span>
+                    </button>
+                    <button type="button" id="open-batch-log-btn" onclick="openBatchMetricsModal()" class="w-full bg-[#12151f] hover:bg-[#181d2e] text-emerald-300 border border-emerald-500/30 font-bold text-[11px] uppercase tracking-wider py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-1.5">
                         <span>🌡️</span>
                         <span>Tent / Feed</span>
-                    </button>
-                    <button type="button" onclick="openSeedVaultView()" class="w-full bg-[#12151f] hover:bg-[#181d2e] text-purple-300 border border-purple-500/30 font-bold text-xs uppercase tracking-wider py-3.5 px-2 rounded-2xl transition shadow-lg flex items-center justify-center gap-1.5">
-                        <span>🧬</span>
-                        <span>Seed Vault</span>
                     </button>
                 </div>
 
@@ -526,10 +528,13 @@
             <div class="uis-card rounded-2xl p-4 shadow-xl space-y-3 border border-emerald-500/25">
                 <div class="flex justify-between items-start gap-2">
                     <div>
-                        <h2 class="text-base font-black text-white uppercase tracking-wider flex items-center gap-2">
-                            <span>🧬</span>
-                            <span>Seed Vault</span>
-                        </h2>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-black text-white uppercase tracking-wider flex items-center gap-2">
+                                <span>🧬</span>
+                                <span>Seed Vault</span>
+                            </h2>
+                            <button type="button" id="btn-clear-vault" onclick="clearEntireSeedVault()" class="hidden text-[10px] text-red-400/80 hover:text-red-300 border border-red-500/25 bg-red-500/10 px-2 py-0.5 rounded-md font-semibold transition">Clear All</button>
+                        </div>
                         <p class="text-[11px] text-slate-400 mt-0.5">Personal seed inventory • Scan pack QR or add strains manually</p>
                     </div>
                     <div id="vault-total-pills" class="flex items-center gap-1.5 text-xs"></div>
@@ -5030,6 +5035,9 @@
             const inStockStrains = seedVault.filter(s => (Number(s.qty) || 0) > 0).length;
             const totalSeeds = seedVault.reduce((sum, s) => sum + (Number(s.qty) || 0), 0);
 
+            const clearVaultBtn = document.getElementById('btn-clear-vault');
+            if (clearVaultBtn) clearVaultBtn.classList.toggle('hidden', totalStrains === 0);
+
             totalPills.innerHTML = `
                 <span class="bg-[#090a0f] border border-[#1e2336] px-2.5 py-1 rounded-xl text-slate-300 font-bold">${inStockStrains}/${totalStrains} <span class="text-slate-500 font-normal">strains</span></span>
                 <span class="bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-xl text-emerald-300 font-black">${totalSeeds} <span class="font-semibold">seeds</span></span>
@@ -5149,6 +5157,15 @@
             if (!seed) return;
             if (!confirm(`Remove "${seed.strain}" from your Seed Vault?`)) return;
             seedVault = seedVault.filter(s => s.id !== seedId);
+            saveSeedVaultToStorage();
+            updateHeaderVaultBadge();
+            renderSeedVault();
+        }
+
+        function clearEntireSeedVault() {
+            if (seedVault.length === 0) return;
+            if (!confirm('Delete ALL strains and seeds from your Seed Vault?')) return;
+            seedVault = [];
             saveSeedVaultToStorage();
             updateHeaderVaultBadge();
             renderSeedVault();
