@@ -535,14 +535,14 @@
                             </h2>
                             <button type="button" id="btn-clear-vault" onclick="clearEntireSeedVault()" class="hidden text-[10px] text-red-400/80 hover:text-red-300 border border-red-500/25 bg-red-500/10 px-2 py-0.5 rounded-md font-semibold transition">Clear All</button>
                         </div>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Personal seed inventory • Scan pack QR or add strains manually</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Personal seed inventory • Add and track your seed collection</p>
                     </div>
                     <div id="vault-total-pills" class="flex items-center gap-1.5 text-xs"></div>
                 </div>
 
                 <!-- Search & Breeder Filter -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input type="text" id="vault-search-input" oninput="renderSeedVault()" placeholder="Search strain, cross, aroma..." class="sm:col-span-2 w-full uis-input rounded-xl px-3.5 py-2 text-xs placeholder-slate-500">
+                    <input type="text" id="vault-search-input" oninput="renderSeedVault()" placeholder="Search strain, breeder, cross..." class="sm:col-span-2 w-full uis-input rounded-xl px-3.5 py-2 text-xs placeholder-slate-500">
                     <select id="vault-breeder-filter" onchange="renderSeedVault()" class="w-full uis-input rounded-xl px-3 py-2 text-xs font-semibold text-slate-200">
                         <option value="all">All Breeders</option>
                     </select>
@@ -1224,19 +1224,6 @@
                 <button onclick="closeSeedModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
             </div>
 
-            <!-- Quick Strain Lookup / URL Parser (100% In-App) -->
-            <div class="bg-[#090a0f] border border-blue-500/30 rounded-xl p-3 space-y-2">
-                <div class="flex justify-between items-center">
-                    <span class="text-[10px] font-bold text-blue-300 uppercase tracking-wider">🔍 SeedFinder Lookup or Pack URL</span>
-                    <span id="seedfinder-lookup-status" class="text-[10px] text-slate-400 font-semibold"></span>
-                </div>
-                <div class="flex gap-1.5">
-                    <input type="text" id="strain-lookup-url-input" onkeydown="if(event.key==='Enter'){event.preventDefault();parseStrainFromLookupInput();}" placeholder="Type strain (e.g. Double Grape) or paste URL..." class="w-full bg-[#12151f] border border-[#1e2336] text-white rounded-lg px-3 py-1.5 text-xs placeholder-slate-500">
-                    <button type="button" id="btn-seedfinder-search" onclick="parseStrainFromLookupInput()" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Search</button>
-                </div>
-                <div id="seedfinder-results-list" class="hidden max-h-44 overflow-y-auto space-y-1 pt-1 border-t border-[#1e2336]"></div>
-            </div>
-
             <div>
                 <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Strain Name *</label>
                 <input type="text" id="seed-strain" required placeholder="Strain name" class="w-full uis-input rounded-xl px-3.5 py-2.5 text-sm">
@@ -1277,15 +1264,9 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Aroma / Terps</label>
-                    <input type="text" id="seed-aroma" placeholder="Aroma / terpene profile" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
-                </div>
-                <div>
-                    <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Pack / Batch Tag</label>
-                    <input type="text" id="seed-batch" placeholder="Batch / generation / tag" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
-                </div>
+            <div>
+                <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Pack / Batch Tag</label>
+                <input type="text" id="seed-batch" placeholder="Batch / generation / tag" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
             </div>
 
             <div>
@@ -1312,7 +1293,7 @@
             </div>
 
             <p class="text-xs text-slate-400 leading-relaxed">
-                Point your camera at a <strong class="text-slate-200">Plant Label QR</strong> to jump straight to that plant, or scan a <strong class="text-slate-200">Seed Pack QR / URL</strong> to extract the strain & breeder into your Seed Vault.
+                Point your camera at a <strong class="text-slate-200">Plant Label QR</strong> to jump straight to that plant.
             </p>
 
             <div class="relative rounded-2xl overflow-hidden bg-[#090a0f] border border-[#1e2336] min-h-[260px] flex items-center justify-center">
@@ -5068,7 +5049,7 @@
                 if (vaultFilterMode === 'empty' && qty > 0) return false;
                 if (breederSelect.value !== 'all' && (seed.breeder || '').trim() !== breederSelect.value) return false;
                 if (searchQuery) {
-                    const hay = `${seed.strain} ${seed.breeder} ${seed.genetics} ${seed.aroma} ${seed.batch} ${seed.notes}`.toLowerCase();
+                    const hay = `${seed.strain} ${seed.breeder} ${seed.genetics} ${seed.batch} ${seed.notes}`.toLowerCase();
                     if (!hay.includes(searchQuery)) return false;
                 }
                 return true;
@@ -5123,10 +5104,9 @@
                             </div>
                         </div>
 
-                        ${(seed.aroma || seed.notes) ? `
-                            <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl px-3 py-2 text-[11px] space-y-1">
-                                ${seed.aroma ? `<div class="text-amber-300/90 font-semibold">👃 ${escapeHtml(seed.aroma)}</div>` : ''}
-                                ${seed.notes ? `<div class="text-slate-400">${escapeHtml(seed.notes)}</div>` : ''}
+                        ${seed.notes ? `
+                            <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl px-3 py-2 text-[11px]">
+                                <div class="text-slate-400">${escapeHtml(seed.notes)}</div>
                             </div>
                         ` : ''}
 
@@ -5176,11 +5156,6 @@
             editingSeedId = seedId;
             const titleEl = document.getElementById('seed-modal-title');
             const btnEl = document.getElementById('btn-save-seed');
-            document.getElementById('strain-lookup-url-input').value = '';
-            const sfList = document.getElementById('seedfinder-results-list');
-            const sfStatus = document.getElementById('seedfinder-lookup-status');
-            if (sfList) { sfList.innerHTML = ''; sfList.classList.add('hidden'); }
-            if (sfStatus) sfStatus.textContent = '';
 
             if (seedId) {
                 const seed = seedVault.find(s => s.id === seedId);
@@ -5194,7 +5169,6 @@
                 document.getElementById('seed-qty').value = seed.qty ?? 0;
                 document.getElementById('seed-cycle').value = seed.cycle || '';
                 document.getElementById('seed-ratio').value = seed.ratio || '';
-                document.getElementById('seed-aroma').value = seed.aroma || '';
                 document.getElementById('seed-batch').value = seed.batch || '';
                 document.getElementById('seed-notes').value = seed.notes || '';
             } else {
@@ -5207,7 +5181,6 @@
                 document.getElementById('seed-qty').value = prefillData?.qty ?? 5;
                 document.getElementById('seed-cycle').value = prefillData?.cycle || '';
                 document.getElementById('seed-ratio').value = prefillData?.ratio || '';
-                document.getElementById('seed-aroma').value = prefillData?.aroma || '';
                 document.getElementById('seed-batch').value = prefillData?.batch || '';
                 document.getElementById('seed-notes').value = prefillData?.notes || '';
             }
@@ -5238,7 +5211,6 @@
                 qty: Math.max(0, parseInt(document.getElementById('seed-qty').value, 10) || 0),
                 cycle: document.getElementById('seed-cycle').value.trim(),
                 ratio: document.getElementById('seed-ratio').value.trim(),
-                aroma: document.getElementById('seed-aroma').value.trim(),
                 batch: document.getElementById('seed-batch').value.trim(),
                 notes: document.getElementById('seed-notes').value.trim()
             };
@@ -5297,284 +5269,6 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        /* --- Smart Seed Pack URL / Text Parser & Live Metadata Fetch --- */
-        function titleCaseSlug(slug) {
-            return slug
-                .replace(/\.[a-z0-9]+$/i, '')
-                .replace(/[-_]+/g, ' ')
-                .replace(/\b(auto|autoflower|autoflowering|feminized|fem|seeds|seed|cannabis|pack|by)\b/gi, '')
-                .replace(/\s+/g, ' ')
-                .trim()
-                .replace(/\b\w/g, c => c.toUpperCase());
-        }
-
-        function detectBreederFromHost(hostname) {
-            const host = (hostname || '').toLowerCase().replace(/^www\./, '');
-            const parts = host.split('.').filter(Boolean);
-            const genericSubdomains = new Set(['eu', 'us', 'uk', 'es', 'de', 'fr', 'shop', 'store', 'en']);
-            const base = (parts.length > 2 && genericSubdomains.has(parts[0])) ? parts[1] : (parts[0] || '');
-            if (!base || ['seedfinder', 'alchimiaweb', 'attitude', 'northatlanticseed', 'multiversebeans', 'growdiaries'].some(k => host.includes(k))) {
-                return '';
-            }
-            return base
-                .replace(/seeds|genetics|automatics/gi, m => ' ' + m)
-                .replace(/[-_]+/g, ' ')
-                .trim()
-                .replace(/\b\w/g, c => c.toUpperCase());
-        }
-
-        function parseSeedInfoFromTextOrUrl(rawText) {
-            const cleaned = (rawText || '').trim();
-            const result = {
-                strain: '',
-                breeder: '',
-                type: 'Autoflower',
-                genetics: '',
-                notes: ''
-            };
-
-            if (!cleaned) return result;
-
-            if (/^https?:\/\//i.test(cleaned)) {
-                try {
-                    const urlObj = new URL(cleaned);
-                    const host = urlObj.hostname.toLowerCase();
-                    result.breeder = detectBreederFromHost(host);
-
-                    const pathSegments = urlObj.pathname.split('/').filter(Boolean);
-                    const ignoredSegments = new Set(['products', 'product', 'strains', 'strain', 'seeds', 'shop', 'collections', 'en', 'es', 'eu', 'uk', 'us', 'autoflower', 'feminized', 'cannabis-seeds', 'db']);
-                    const candidateSegments = pathSegments.filter(seg => !ignoredSegments.has(seg.toLowerCase()));
-
-                    if (host.includes('seedfinder.eu') && candidateSegments.length >= 2) {
-                        result.strain = titleCaseSlug(candidateSegments[0]);
-                        result.breeder = titleCaseSlug(candidateSegments[1]);
-                    } else if (candidateSegments.length > 0) {
-                        const lastSeg = candidateSegments[candidateSegments.length - 1];
-                        result.strain = titleCaseSlug(lastSeg);
-                        if (!result.breeder && candidateSegments.length >= 2) {
-                            const prevSeg = candidateSegments[candidateSegments.length - 2];
-                            if (prevSeg.length > 2 && prevSeg.length < 30) {
-                                result.breeder = titleCaseSlug(prevSeg);
-                            }
-                        }
-                    }
-
-                    if (/photo|feminized-seeds/i.test(cleaned) && !/auto/i.test(cleaned)) {
-                        result.type = 'Photoperiod';
-                    }
-                    result.notes = `Scanned URL: ${cleaned}`;
-                    return result;
-                } catch (_) {}
-            }
-
-            // Plain text / GS1 / custom QR label
-            const parts = cleaned.split(/\s*[|\-•;]\s*/).filter(Boolean);
-            if (parts.length >= 2) {
-                result.strain = parts[0].trim();
-                result.breeder = parts[1].trim();
-                if (parts[2]) result.genetics = parts[2].trim();
-            } else {
-                result.strain = cleaned.slice(0, 60);
-            }
-            return result;
-        }
-
-        async function enrichFromPublicWebPage(urlStr) {
-            try {
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 3500);
-                const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(urlStr)}`;
-                const res = await fetch(proxyUrl, { signal: controller.signal });
-                clearTimeout(timer);
-                if (!res.ok) return;
-                const data = await res.json();
-                const html = data?.contents || '';
-                if (!html) return;
-
-                const doc = new DOMParser().parseFromString(html, 'text/html');
-                const ogTitle = doc.querySelector('meta[property="og:title"]')?.getAttribute('content') || doc.title || '';
-                const ogDesc = doc.querySelector('meta[property="og:description"], meta[name="description"]')?.getAttribute('content') || '';
-
-                if (ogTitle) {
-                    const cleanTitle = ogTitle.split(/\s*[|\-–—]\s*/)[0].trim();
-                    if (cleanTitle && cleanTitle.length < 55) {
-                        const strainField = document.getElementById('seed-strain');
-                        if (strainField && !document.getElementById('seed-modal').classList.contains('hidden')) {
-                            strainField.value = cleanTitle;
-                        }
-                    }
-                }
-                if (ogDesc) {
-                    const notesField = document.getElementById('seed-notes');
-                    if (notesField && !document.getElementById('seed-modal').classList.contains('hidden')) {
-                        const prev = notesField.value.trim();
-                        notesField.value = prev ? `${prev}\n${ogDesc.slice(0, 220)}` : ogDesc.slice(0, 220);
-                    }
-                }
-            } catch (_) {}
-        }
-
-        async function fetchHtmlViaCorsProxy(targetUrl) {
-            const proxies = [
-                (u) => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`,
-                (u) => `https://corsproxy.io/?${encodeURIComponent(u)}`
-            ];
-            for (const buildProxy of proxies) {
-                try {
-                    const controller = new AbortController();
-                    const timer = setTimeout(() => controller.abort(), 5000);
-                    const res = await fetch(buildProxy(targetUrl), { signal: controller.signal });
-                    clearTimeout(timer);
-                    if (!res.ok) continue;
-                    const text = await res.text();
-                    if (text.trim().startsWith('{')) {
-                        const json = JSON.parse(text);
-                        if (json?.contents) return json.contents;
-                    } else if (text.length > 200) {
-                        return text;
-                    }
-                } catch (_) {}
-            }
-            return '';
-        }
-
-        function parseStrainFromLookupInput() {
-            const raw = document.getElementById('strain-lookup-url-input').value.trim();
-            const statusEl = document.getElementById('seedfinder-lookup-status');
-            const listEl = document.getElementById('seedfinder-results-list');
-            if (!raw) {
-                if (statusEl) statusEl.textContent = 'Type a strain name first';
-                return;
-            }
-            if (/^https?:\/\//i.test(raw)) {
-                if (listEl) listEl.classList.add('hidden');
-                const parsed = parseSeedInfoFromTextOrUrl(raw);
-                if (parsed.strain) document.getElementById('seed-strain').value = parsed.strain;
-                if (parsed.breeder) document.getElementById('seed-breeder').value = parsed.breeder;
-                if (parsed.type) document.getElementById('seed-type').value = parsed.type;
-                if (parsed.notes) document.getElementById('seed-notes').value = parsed.notes;
-                enrichFromPublicWebPage(raw);
-            } else {
-                document.getElementById('seed-strain').value = raw;
-                searchSeedFinderInApp(raw);
-            }
-        }
-
-        async function searchSeedFinderInApp(query) {
-            const statusEl = document.getElementById('seedfinder-lookup-status');
-            const listEl = document.getElementById('seedfinder-results-list');
-            const btnEl = document.getElementById('btn-seedfinder-search');
-            if (!statusEl || !listEl) return;
-
-            statusEl.textContent = 'Searching...';
-            statusEl.className = 'text-[10px] text-blue-300 font-semibold animate-pulse';
-            if (btnEl) btnEl.disabled = true;
-            listEl.innerHTML = '';
-            listEl.classList.add('hidden');
-
-            const searchUrl = `https://seedfinder.eu/en/database/strains/search?q=${encodeURIComponent(query)}`;
-            const htmlText = await fetchHtmlViaCorsProxy(searchUrl);
-
-            if (btnEl) btnEl.disabled = false;
-
-            if (!htmlText) {
-                statusEl.textContent = 'Offline / no response';
-                statusEl.className = 'text-[10px] text-amber-400 font-semibold';
-                return;
-            }
-
-            const doc = new DOMParser().parseFromString(htmlText, 'text/html');
-            const seen = new Set();
-            const matches = [];
-
-            doc.querySelectorAll('a[href*="/strain-info/"]').forEach(a => {
-                const href = a.getAttribute('href') || '';
-                const m = href.match(/\/strain-info\/([^\/]+)\/([^\/?#]+)/i);
-                if (!m) return;
-                const key = `${m[1].toLowerCase()}::${m[2].toLowerCase()}`;
-                if (seen.has(key)) return;
-                seen.add(key);
-
-                const strainName = (a.textContent || '').trim() || titleCaseSlug(m[1]);
-                const breederName = titleCaseSlug(m[2]);
-                const fullUrl = href.startsWith('http') ? href : `https://seedfinder.eu${href.startsWith('/') ? '' : '/'}${href}`;
-                matches.push({ strain: strainName, breeder: breederName, url: fullUrl });
-            });
-
-            if (matches.length === 0) {
-                statusEl.textContent = '0 matches found';
-                statusEl.className = 'text-[10px] text-slate-400 font-semibold';
-                return;
-            }
-
-            statusEl.textContent = `${matches.length} found — tap to fill`;
-            statusEl.className = 'text-[10px] text-emerald-400 font-semibold';
-
-            listEl.innerHTML = matches.slice(0, 12).map((item, idx) => `
-                <button type="button" data-sf-idx="${idx}" class="w-full text-left bg-[#12151f] hover:bg-[#181d2e] border border-[#1e2336] hover:border-emerald-500/40 rounded-lg px-2.5 py-1.5 flex justify-between items-center gap-2 transition">
-                    <span class="text-xs font-bold text-white truncate">${escapeHtml(item.strain)}</span>
-                    <span class="text-[11px] font-semibold text-blue-300 shrink-0">${escapeHtml(item.breeder)}</span>
-                </button>
-            `).join('');
-
-            listEl.querySelectorAll('button[data-sf-idx]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const chosen = matches[Number(btn.getAttribute('data-sf-idx'))];
-                    if (chosen) applySeedFinderSelection(chosen);
-                });
-            });
-
-            listEl.classList.remove('hidden');
-        }
-
-        async function applySeedFinderSelection(item) {
-            const statusEl = document.getElementById('seedfinder-lookup-status');
-            const listEl = document.getElementById('seedfinder-results-list');
-
-            document.getElementById('seed-strain').value = item.strain;
-            document.getElementById('seed-breeder').value = item.breeder;
-            if (listEl) listEl.classList.add('hidden');
-            if (statusEl) {
-                statusEl.textContent = 'Loading lineage...';
-                statusEl.className = 'text-[10px] text-blue-300 font-semibold animate-pulse';
-            }
-
-            const pageHtml = await fetchHtmlViaCorsProxy(item.url);
-            if (!pageHtml) {
-                if (statusEl) {
-                    statusEl.textContent = '✓ Filled strain & breeder';
-                    statusEl.className = 'text-[10px] text-emerald-400 font-semibold';
-                }
-                return;
-            }
-
-            const doc = new DOMParser().parseFromString(pageHtml, 'text/html');
-            const bodyText = doc.body?.textContent || '';
-
-            if (/autoflower|ruderalis/i.test(bodyText)) {
-                document.getElementById('seed-type').value = 'Autoflower';
-            } else if (/photoperiod/i.test(bodyText)) {
-                document.getElementById('seed-type').value = 'Photoperiod';
-            }
-
-            const lineageEl = Array.from(doc.querySelectorAll('td, dd, li, p, div')).find(el =>
-                el.children.length <= 4 && /×| x /i.test(el.textContent) && el.textContent.trim().length > 6 && el.textContent.trim().length < 90
-            );
-            if (lineageEl && !document.getElementById('seed-genetics').value) {
-                document.getElementById('seed-genetics').value = lineageEl.textContent.replace(/\s+/g, ' ').trim();
-            }
-
-            const cycleMatch = bodyText.match(/(\d{2}\s*[-–]\s*\d{2,3})\s*days/i);
-            if (cycleMatch && !document.getElementById('seed-cycle').value) {
-                document.getElementById('seed-cycle').value = cycleMatch[1].replace(/\s+/g, '');
-            }
-
-            if (statusEl) {
-                statusEl.textContent = `✓ Filled from SeedFinder`;
-                statusEl.className = 'text-[10px] text-emerald-400 font-semibold';
-            }
-        }
-
         /* --- Live Camera QR / Barcode Scanner --- */
         function openQrScannerModal() {
             document.getElementById('qr-scanner-modal').classList.remove('hidden');
@@ -5617,7 +5311,7 @@
                 },
                 () => {}
             ).then(() => {
-                statusEl.textContent = '📷 Aim camera at Plant Label QR or Seed Pack QR...';
+                statusEl.textContent = '📷 Aim camera at a Plant Label QR...';
             }).catch((err) => {
                 statusEl.textContent = `❌ Camera access blocked or unavailable (${err?.message || 'check HTTPS & camera permissions'}).`;
             });
@@ -5627,7 +5321,6 @@
             const cleaned = (rawText || '').trim();
             if (!cleaned) return;
 
-            // 1. Check if this is a Trichome Tracker Plant Label QR (#plant=...)
             if (cleaned.includes('#plant=')) {
                 const plantId = decodeURIComponent(cleaned.split('#plant=')[1].split('&')[0]);
                 const matchedPlant = plants.find(p => p.id === plantId);
@@ -5641,34 +5334,8 @@
                 }
             }
 
-            // 2. Seed Pack QR / URL / Text -> Parse dynamically & open Seed Vault modal
             closeQrScannerModal();
-            const parsed = parseSeedInfoFromTextOrUrl(cleaned);
-
-            const existingSeed = seedVault.find(s =>
-                s.strain.toLowerCase() === (parsed.strain || '').toLowerCase() &&
-                (!parsed.breeder || (s.breeder || '').toLowerCase() === parsed.breeder.toLowerCase())
-            );
-
-            openSeedVaultView();
-
-            if (existingSeed) {
-                openSeedModal(existingSeed.id);
-                showDashboardToast(`🧬 Found "${existingSeed.strain}" in your Seed Vault!`);
-            } else {
-                openSeedModal(null, {
-                    strain: parsed.strain,
-                    breeder: parsed.breeder,
-                    type: parsed.type,
-                    genetics: parsed.genetics,
-                    qty: 5,
-                    notes: parsed.notes
-                });
-                if (/^https?:\/\//i.test(cleaned)) {
-                    enrichFromPublicWebPage(cleaned);
-                }
-                showDashboardToast(`📷 Scanned pack: ${parsed.strain || 'New Strain'}`);
-            }
+            alert('This QR code is not a Trichome Tracker plant label.');
         }
 
         window.addEventListener('DOMContentLoaded', () => {
