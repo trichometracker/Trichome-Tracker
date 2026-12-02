@@ -129,16 +129,16 @@
                         </div>
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Strain</label>
-                            <input type="text" id="strain-input" required class="w-full uis-input rounded-xl px-4 py-3 text-sm placeholder-slate-600 transition" placeholder="e.g. Double Grape, Granite Haze...">
+                            <input type="text" id="strain-input" required class="w-full uis-input rounded-xl px-4 py-3 text-sm placeholder-slate-600 transition" placeholder="Strain name...">
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Breeder <span class="text-slate-600 normal-case font-normal">(Optional)</span></label>
-                                <input type="text" id="breeder-input" class="w-full uis-input rounded-xl px-4 py-3 text-sm placeholder-slate-600 transition" placeholder="e.g. Mephisto Genetics, Speedrun...">
+                                <input type="text" id="breeder-input" class="w-full uis-input rounded-xl px-4 py-3 text-sm placeholder-slate-600 transition" placeholder="Breeder name...">
                             </div>
                             <div>
                                 <label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Genetics / Cross <span class="text-slate-600 normal-case font-normal">(Optional)</span></label>
-                                <input type="text" id="genetics-input" class="w-full uis-input rounded-xl px-4 py-3 text-sm placeholder-slate-600 transition" placeholder="e.g. Sour Stomper x Grape Crinkle...">
+                                <input type="text" id="genetics-input" class="w-full uis-input rounded-xl px-4 py-3 text-sm placeholder-slate-600 transition" placeholder="Parent A x Parent B...">
                             </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -498,7 +498,7 @@
 
                         <div>
                             <label class="block text-[10px] text-slate-400 uppercase font-semibold tracking-wider mb-1">Tasting Notes</label>
-                            <textarea id="sensory-notes" rows="2" placeholder="e.g. Sharp funky cheese on jar crack, sweet creamy gas on exhale..." class="w-full uis-input rounded-xl px-3 py-2 text-xs placeholder-slate-600"></textarea>
+                            <textarea id="sensory-notes" rows="2" placeholder="Aroma, flavor, and effect notes..." class="w-full uis-input rounded-xl px-3 py-2 text-xs placeholder-slate-600"></textarea>
                         </div>
                     </div>
                 </div>
@@ -669,7 +669,7 @@
                 <span id="batch-live-vpd-result" class="text-slate-500 font-semibold">Enter Temp & RH</span>
             </div>
 
-            <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Note / Feed Details</label><input type="text" id="batch-metric-note" placeholder="e.g. AutoPot 48L refill, GHF Hybrids + CalMag" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
+            <div><label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Note / Feed Details</label><input type="text" id="batch-metric-note" placeholder="Feed details..." class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
 
             <div class="flex space-x-3 pt-1">
                 <button type="button" onclick="closeBatchMetricsModal()" class="flex-1 bg-[#181d2e] hover:bg-[#22283d] text-slate-300 font-semibold py-3 rounded-xl transition text-xs uppercase tracking-wider border border-[#1e2336]">Cancel</button>
@@ -1100,7 +1100,7 @@
                 <span id="live-vpd-result" class="text-slate-500 font-semibold">Enter Temp & RH</span>
             </div>
 
-            <div><label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Note / Extra</label><input type="text" id="metric-note" placeholder="e.g. GHF Hybrids + CalMag in RO" class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
+            <div><label class="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Note / Extra</label><input type="text" id="metric-note" placeholder="Feed details..." class="w-full uis-input rounded-xl px-3 py-2 text-sm transition"></div>
 
             <div id="metric-extra-plants-box" class="hidden space-y-1.5 pt-1 border-t border-[#1e2336]">
                 <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Also copy to other active plants</label>
@@ -1233,13 +1233,13 @@
 
             <div>
                 <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Strain Name *</label>
-                <input type="text" id="seed-strain" required placeholder="e.g. Double Grape" class="w-full uis-input rounded-xl px-3.5 py-2.5 text-sm">
+                <input type="text" id="seed-strain" required placeholder="Strain name" class="w-full uis-input rounded-xl px-3.5 py-2.5 text-sm">
             </div>
 
             <div class="grid grid-cols-2 gap-2.5">
                 <div>
                     <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Breeder</label>
-                    <input type="text" id="seed-breeder" placeholder="e.g. Mephisto Genetics" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+                    <input type="text" id="seed-breeder" placeholder="Breeder name" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
                 </div>
                 <div>
                     <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Type</label>
@@ -1253,7 +1253,7 @@
 
             <div>
                 <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Genetics / Lineage</label>
-                <input type="text" id="seed-genetics" placeholder="e.g. Sour Stomper x Grape Crinkle" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+                <input type="text" id="seed-genetics" placeholder="Parent A x Parent B" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
             </div>
 
             <div class="grid grid-cols-3 gap-2.5">
@@ -1274,11 +1274,11 @@
             <div class="grid grid-cols-2 gap-2.5">
                 <div>
                     <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Aroma / Terps</label>
-                    <input type="text" id="seed-aroma" placeholder="Sweet grape, candy, gas" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+                    <input type="text" id="seed-aroma" placeholder="Aroma / terpene profile" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
                 </div>
                 <div>
                     <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Pack / Batch Tag</label>
-                    <input type="text" id="seed-batch" placeholder="e.g. F7 / Freebie" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+                    <input type="text" id="seed-batch" placeholder="Batch / generation / tag" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
                 </div>
             </div>
 
@@ -1417,11 +1417,7 @@
         const ONBOARDING_STORAGE_KEY = 'trichome_onboarding_done';
         const PRESETS_STORAGE_KEY = 'trichome_feed_presets_v1';
 
-        const DEFAULT_FEED_PRESETS = [
-            { id: 'def-veg', name: '🌱 Veg Feed', ph: '5.8', ec: '1.4', dosage: '', note: 'Veg feed + CalMag' },
-            { id: 'def-bloom', name: '🌸 Bloom Feed', ph: '6.0', ec: '1.8', dosage: '', note: 'Bloom feed + PK' },
-            { id: 'def-flush', name: '💧 Flush / RO', ph: '6.2', ec: '0.1', dosage: '', note: 'Pure RO water flush' }
-        ];
+        const DEFAULT_FEED_PRESETS = [];
 
         const FLAVOR_OPTIONS = [
             "⛽ Gas / Diesel",
@@ -5292,31 +5288,9 @@
 
         function detectBreederFromHost(hostname) {
             const host = (hostname || '').toLowerCase().replace(/^www\./, '');
-            const knownHosts = {
-                'mephistogenetics.com': 'Mephisto Genetics',
-                'mephistogenetics.eu': 'Mephisto Genetics',
-                'mephistogenetics.co.uk': 'Mephisto Genetics',
-                'speedrunseeds.com': 'Speedrun Seeds',
-                'nightowlseeds.com': 'Night Owl Seeds',
-                'gnomeautomatics.com': 'Gnome Automatics',
-                'ethosgenetics.com': 'Ethos Genetics',
-                'barneysfarm.com': "Barney's Farm",
-                'dutch-passion.com': 'Dutch Passion',
-                '2fast4buds.com': 'Fast Buds',
-                'fastbuds.com': 'Fast Buds',
-                'sweetseeds.com': 'Sweet Seeds',
-                'royalqueenseeds.com': 'Royal Queen Seeds',
-                'humboldtseedcompany.com': 'Humboldt Seed Company',
-                'inhousegenetics.com': 'In House Genetics',
-                'compound-genetics.com': 'Compound Genetics',
-                'exoticgenetix.com': 'Exotic Genetix',
-                'cannarado.com': 'Cannarado Genetics',
-                'senseiseeds.com': 'Sensible / Sensi Seeds',
-                'sensiseeds.com': 'Sensi Seeds'
-            };
-            if (knownHosts[host]) return knownHosts[host];
-
-            const base = host.split('.')[0] || '';
+            const parts = host.split('.').filter(Boolean);
+            const genericSubdomains = new Set(['eu', 'us', 'uk', 'es', 'de', 'fr', 'shop', 'store', 'en']);
+            const base = (parts.length > 2 && genericSubdomains.has(parts[0])) ? parts[1] : (parts[0] || '');
             if (!base || ['seedfinder', 'alchimiaweb', 'attitude', 'northatlanticseed', 'multiversebeans', 'growdiaries'].some(k => host.includes(k))) {
                 return '';
             }
