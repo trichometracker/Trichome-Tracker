@@ -525,15 +525,15 @@
                         <div class="grid grid-cols-3 gap-2.5">
                             <div>
                                 <label class="block text-xs text-slate-400 font-semibold mb-1">Wet (g)</label>
-                                <input type="number" step="0.1" id="calc-wet" oninput="calculateYield()" placeholder="500" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+                                <input type="number" step="0.1" id="calc-wet" oninput="calculateYield(false)" onchange="calculateYield(true)" placeholder="500" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
                             </div>
                             <div>
                                 <label class="block text-xs text-slate-400 font-semibold mb-1">Dry (g)</label>
-                                <input type="number" step="0.1" id="calc-dry" oninput="calculateYield()" placeholder="125" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+                                <input type="number" step="0.1" id="calc-dry" oninput="calculateYield(false)" onchange="calculateYield(true)" placeholder="125" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
                             </div>
                             <div>
                                 <label class="block text-xs text-slate-400 font-semibold mb-1">Rosin (g)</label>
-                                <input type="number" step="0.1" id="calc-rosin" oninput="calculateYield()" placeholder="25" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
+                                <input type="number" step="0.1" id="calc-rosin" oninput="calculateYield(false)" onchange="calculateYield(true)" placeholder="25" class="w-full uis-input rounded-xl px-3 py-2 text-xs">
                             </div>
                         </div>
                         <div class="bg-[#090a0f] border border-[#1e2336] p-2.5 rounded-xl flex justify-around text-center text-xs">
@@ -3412,90 +3412,82 @@
                     if (newScore >= existingScore) mergedMap.set(normalized.id, normalized);
                 }
             });
-            plants = Array.from(mergedMap.values());
 
-            // Load seedVault from IndexedDB meta store, fallback to localStorage migration
-            const idbVault = await readMetaFromIDB('seedVault');
-            if (Array.isArray(idbVault)) {
-                seedVault = idbVault.map(normalizeSeedEntry);
+            plants = Array.from(mergedMap.values()).sort((a, b) => Number(b.id) - Number(a.id));
+
+            if (db && (lsV1Plants.length > 0 || lsV2Plants.length > 0)) {
+                try {
+                    const tx = db.transaction(['plants'], 'readwrite');
+                    const store = tx.objectStore('plants');
+                    plants.forEach(p => store.put(p));
+                    watchTx(tx, () => {
+                        try {
+                            localStorage.removeItem('trichome_plants_v2');
+                            localStorage.removeItem('trichome_plants');
+                            localStorage.setItem('trichome_legacy_migrated', '1');
+                        } catch (_) {}
+                    });
+                } catch (err) { reportSaveFailure(err); }
             } else {
-                const lsVault = readFromLocalStorageKey(SEED_VAULT_STORAGE_KEY);
-                seedVault = lsVault.map(normalizeSeedEntry);
-                if (db && seedVault.length > 0) writeMetaToIDB('seedVault', seedVault);
+                try { localStorage.setItem('trichome_legacy_migrated', '1'); } catch (_) {}
             }
 
-            // Load feedPresets from IndexedDB meta store, fallback to localStorage migration
+            // Load seedVault & feedPresets from IndexedDB (fallback to localStorage and migrate once)
+            const idbSeedVault = await readMetaFromIDB('seedVault');
+            if (Array.isArray(idbSeedVault)) {
+                seedVault = idbSeedVault;
+            } else {
+                seedVault = readFromLocalStorageKey(SEED_VAULT_STORAGE_KEY);
+                writeMetaToIDB('seedVault', seedVault);
+            }
+
             const idbPresets = await readMetaFromIDB('feedPresets');
             if (Array.isArray(idbPresets)) {
                 feedPresets = idbPresets;
             } else {
-                const lsPresets = readFromLocalStorageKey(PRESETS_STORAGE_KEY);
-                feedPresets = lsPresets;
-                if (db && feedPresets.length > 0) writeMetaToIDB('feedPresets', feedPresets);
+                feedPresets = readFromLocalStorageKey(PRESETS_STORAGE_KEY);
+                writeMetaToIDB('feedPresets', feedPresets);
             }
 
-            const markLegacyDone = () => { try { localStorage.setItem('trichome_legacy_migrated', '1'); } catch (_) {} };
-            if (db && plants.length > 0) saveAllPlantsToDB(plants, markLegacyDone);
-            else if (db && !legacyDone && lsV1Plants.length + lsV2Plants.length === 0) markLegacyDone();
-
-            updateHeaderVaultBadge();
-            updateBackupBadge();
             renderDashboard();
+            updateVaultHeaderBadge();
+            updateBackupBadge();
             checkOnboardingRequirement();
+            checkUrlHashRouting();
         }
 
         function savePlantToDB(plant) {
             if (!plant) return;
-            const normalized = normalizePlant(plant);
-            const idx = plants.findIndex(p => p.id === normalized.id);
-            if (idx !== -1) plants[idx] = normalized;
+            incrementUnsavedChanges();
             if (db) {
                 try {
                     const tx = db.transaction(['plants'], 'readwrite');
                     watchTx(tx);
-                    tx.objectStore('plants').put(normalized);
+                    tx.objectStore('plants').put(plant);
                 } catch (err) { reportSaveFailure(err); }
             }
-            incrementUnsavedChanges();
-        }
-
-        function saveAllPlantsToDB(plantList, onDone) {
-            if (!db || !Array.isArray(plantList)) return;
-            try {
-                const tx = db.transaction(['plants'], 'readwrite');
-                watchTx(tx, onDone);
-                const store = tx.objectStore('plants');
-                plantList.forEach(p => store.put(normalizePlant(p)));
-            } catch (err) { reportSaveFailure(err); }
         }
 
         function deletePlantFromDB(id) {
-            if (!db) return;
-            try {
-                const tx = db.transaction(['plants'], 'readwrite');
-                watchTx(tx);
-                tx.objectStore('plants').delete(String(id));
-            } catch (err) { reportSaveFailure(err); }
-            incrementUnsavedChanges();
+            if (db) {
+                try {
+                    const tx = db.transaction(['plants'], 'readwrite');
+                    watchTx(tx);
+                    tx.objectStore('plants').delete(String(id));
+                } catch (err) { reportSaveFailure(err); }
+            }
         }
 
-        function escapeHtml(str) {
-            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
-        }
-
-        function switchCategory(cat) { currentCategory = cat; renderDetail(); }
-        function changeArchiveSort(sortVal) { archiveSort = sortVal; renderDashboard(); }
-        function changeArchiveBreederFilter(breederVal) { archiveBreederFilter = breederVal; renderDashboard(); }
-
-        function saveTrichomeStatus() {
-            const plant = plants.find(p => p.id === activePlantId);
-            if (!plant) return;
-            plant.trichomes = {
-                clear: document.getElementById('tri-clear').value || 0,
-                cloudy: document.getElementById('tri-cloudy').value || 0,
-                amber: document.getElementById('tri-amber').value || 0
-            };
-            savePlantToDB(plant); flashSaveButton('btn-save-trichomes');
+        function getRosinReturnPct(plant) {
+            if (Array.isArray(plant?.pressLogs) && plant.pressLogs.length > 0) {
+                const totalIn = plant.pressLogs.reduce((s, p) => s + (parseFloat(p.weightIn) || 0), 0);
+                const totalOut = plant.pressLogs.reduce((s, p) => s + (parseFloat(p.weightOut) || 0), 0);
+                if (totalIn > 0 && totalOut > 0) return (totalOut / totalIn) * 100;
+            }
+            const dry = parseFloat(plant?.yieldData?.dry) || 0;
+            const rosin = parseFloat(plant?.yieldData?.rosin) || 0;
+            if (dry > 0 && rosin > 0) return (rosin / dry) * 100;
+            return 0;
         }
 
         function updateArchiveYieldPill(plant) {
@@ -3512,180 +3504,61 @@
             } else pill.classList.add('hidden');
         }
 
-        function calculateYield() {
+        let yieldSaveTimer = null;
+
+        function calculateYield(saveImmediately = false) {
             const wet = parseFloat(document.getElementById('calc-wet').value) || 0;
             const dry = parseFloat(document.getElementById('calc-dry').value) || 0;
             const rosin = parseFloat(document.getElementById('calc-rosin').value) || 0;
-            const plant = plants.find(p => p.id === activePlantId);
-            if (plant) { plant.yieldData = { wet, dry, rosin }; savePlantToDB(plant); updateArchiveYieldPill(plant); }
             document.getElementById('res-dry-loss').innerText = (wet > 0 && dry > 0) ? `${((wet - dry) / wet * 100).toFixed(1)}% loss` : "-";
             document.getElementById('res-return').innerText = (dry > 0 && rosin > 0) ? `${(rosin / dry * 100).toFixed(1)}%` : "-";
-        }
 
-        function getRosinReturnPct(plant) {
-            const dry = parseFloat(plant?.yieldData?.dry) || 0;
-            const rosin = parseFloat(plant?.yieldData?.rosin) || 0;
-            return (dry > 0 && rosin > 0) ? (rosin / dry) * 100 : 0;
-        }
+            const plant = plants.find(p => p.id === activePlantId);
+            if (!plant) return;
 
-        function renderDashboard() {
-            renderTentTelemetryCard();
+            plant.yieldData = { wet, dry, rosin };
+            updateArchiveYieldPill(plant);
 
-            const container = document.getElementById('plants-container');
-            const archiveContainer = document.getElementById('archive-container');
-            const activeCountBadge = document.getElementById('active-count-badge');
-            const archiveCountBadge = document.getElementById('archive-count-badge');
-            const archiveStatsBar = document.getElementById('archive-stats-bar');
-            const breederSelect = document.getElementById('archive-breeder-select');
-            const archiveSearch = (document.getElementById('archive-search-input')?.value || '').trim().toLowerCase();
+            const persistYield = () => {
+                savePlantToDB(plant);
+            };
 
-            const activePlants = plants.filter(p => !p.harvestedDate);
-            const archivedPlants = plants.filter(p => p.harvestedDate);
-
-            activeCountBadge.textContent = `(${activePlants.length})`;
-            archiveCountBadge.textContent = `(${archivedPlants.length})`;
-
-            if (activePlants.length === 0) {
-                container.className = '';
-                container.innerHTML = `<div class="uis-card rounded-2xl p-6 text-center"><p class="text-slate-400 text-xs">No active grows currently.</p></div>`;
+            clearTimeout(yieldSaveTimer);
+            if (saveImmediately) {
+                persistYield();
             } else {
-                container.className = 'grid grid-cols-2 gap-2.5';
-                container.innerHTML = activePlants.map(plant => {
-                    const isGerminating = !plant.sproutedDate;
-                    const germDays = calculateDayNumber(plant.date);
-                    const growDays = isGerminating ? 1 : calculateDayNumber(plant.sproutedDate);
-                    const totalImages = countPlantImages(plant);
-                    const thumb = getLatestPlantThumbnail(plant);
-
-                    let waterDays = null;
-                    if (!isGerminating && plant.lastWatered) {
-                        waterDays = calculateElapsedDays(plant.lastWatered);
-                    }
-                    const waterDue = waterDays !== null && waterDays >= 3;
-                    const waterBadgeClass = waterDue
-                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                        : 'bg-blue-500/10 text-blue-300 border-blue-500/25';
-
-                    const ringHtml = isGerminating ? renderGerminatingRing(germDays, true) : renderDayProgressRing(growDays, false, true);
-
-                    return `
-                        <div onclick="openDetail('${plant.id}')" class="uis-card uis-card-hover rounded-2xl overflow-hidden cursor-pointer transition shadow-lg flex flex-col">
-                            <div class="relative aspect-[4/3] bg-[#090a0f]">
-                                ${thumb
-                                    ? `<img src="${thumb}" alt="" class="w-full h-full object-cover">`
-                                    : `<div class="w-full h-full flex items-center justify-center text-slate-600">${svgIcon('sprout', 'text-2xl opacity-50')}</div>`
-                                }
-                                ${totalImages > 0 ? `<span class="absolute left-2 bottom-2 bg-black/70 backdrop-blur text-slate-200 text-[10px] font-bold px-1.5 py-0.5 rounded-md">${totalImages}📷</span>` : ''}
-                                <div class="absolute right-1.5 bottom-1.5 scale-90 origin-bottom-right">${ringHtml}</div>
-                            </div>
-                            <div class="p-2.5 flex flex-col flex-1 justify-between gap-2">
-                                <div class="min-w-0">
-                                    <h3 class="text-xs font-bold text-white leading-tight line-clamp-1">${escapeHtml(plant.strain)}</h3>
-                                    ${plant.breeder ? `<div class="text-[11px] text-emerald-300/90 truncate">${escapeHtml(plant.breeder)}</div>` : `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(plant.type || 'Autoflower')}</div>`}
-                                </div>
-                                <div class="flex items-center justify-between gap-1">
-                                    ${isGerminating
-                                        ? `<span class="text-[10px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.5 rounded-md truncate">Germ D${germDays}</span>`
-                                        : `<button type="button" onclick="quickWaterFromDashboard(event, '${plant.id}')" class="border ${waterBadgeClass} px-2 py-0.5 rounded-md text-[10px] font-bold inline-flex items-center gap-1 hover:brightness-125 transition" title="Tap to log watered today">
-                                            ${svgIcon('water')} ${waterDays === null ? 'Water' : (waterDays === 0 ? 'Today' : `${waterDays}d`)}
-                                          </button>`
-                                    }
-                                    <span class="text-[10px] text-slate-500 font-semibold">${isGerminating ? '' : `D${growDays}·W${getWeekNumber(growDays)}`}</span>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
+                yieldSaveTimer = setTimeout(persistYield, 500);
             }
+        }
 
-            if (archivedPlants.length === 0) {
-                if (breederSelect) breederSelect.classList.add('hidden');
-                archiveStatsBar.classList.add('hidden');
-                archiveContainer.innerHTML = `<div class="bg-[#0d0f17]/60 border border-[#191d2c] rounded-2xl p-4 text-center"><p class="text-slate-500 text-xs italic">No archived grows yet.</p></div>`;
-            } else {
-                const uniqueBreeders = [...new Set(archivedPlants.map(p => (p.breeder || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-                if (breederSelect) {
-                    if (uniqueBreeders.length > 0) {
-                        breederSelect.classList.remove('hidden');
-                        if (archiveBreederFilter !== 'all' && !uniqueBreeders.includes(archiveBreederFilter)) archiveBreederFilter = 'all';
-                        breederSelect.innerHTML = `<option value="all">Breeder: All</option>` + uniqueBreeders.map(b =>
-                            `<option value="${escapeHtml(b)}" ${archiveBreederFilter === b ? 'selected' : ''}>${escapeHtml(b)}</option>`
-                        ).join('');
-                    } else {
-                        breederSelect.classList.add('hidden');
-                        archiveBreederFilter = 'all';
-                    }
-                }
+        function saveTrichomeStatus() {
+            const plant = plants.find(p => p.id === activePlantId);
+            if (!plant) return;
+            plant.trichomes = {
+                clear: parseFloat(document.getElementById('tri-clear').value) || 0,
+                cloudy: parseFloat(document.getElementById('tri-cloudy').value) || 0,
+                amber: parseFloat(document.getElementById('tri-amber').value) || 0
+            };
+            savePlantToDB(plant); updateTrichomeVisual(); flashSaveButton('btn-save-trichomes');
+        }
 
-                const filteredArchive = archivedPlants.filter(p => {
-                    if (archiveBreederFilter !== 'all' && (p.breeder || '').trim() !== archiveBreederFilter) return false;
-                    if (archiveSearch) {
-                        const hay = `${p.strain} ${p.breeder} ${p.genetics} ${(p.sensory?.flavors || []).join(' ')} ${(p.sensory?.effects || []).join(' ')} ${p.sensory?.notes || ''}`.toLowerCase();
-                        if (!hay.includes(archiveSearch)) return false;
-                    }
-                    return true;
-                });
+        function setDefaultDate() {
+            const dateInput = document.getElementById('date-input');
+            if (dateInput) dateInput.value = getTodayStr();
+        }
 
-                const sortedArchive = [...filteredArchive].sort((a, b) => {
-                    if (archiveSort === 'rating') return (b.rating ?? 8.0) - (a.rating ?? 8.0);
-                    if (archiveSort === 'rosin') return getRosinReturnPct(b) - getRosinReturnPct(a);
-                    if (archiveSort === 'yield') return (parseFloat(b.yieldData?.dry) || 0) - (parseFloat(a.yieldData?.dry) || 0);
-                    return String(b.harvestedDate || '').localeCompare(String(a.harvestedDate || ''));
-                });
-
-                const totalDry = filteredArchive.reduce((sum, p) => sum + (parseFloat(p.yieldData?.dry) || 0), 0);
-                const totalRosin = filteredArchive.reduce((sum, p) => sum + (parseFloat(p.yieldData?.rosin) || 0), 0);
-                const ratedList = filteredArchive.filter(p => p.rating !== undefined && p.rating !== null);
-                const avgRating = ratedList.length > 0 ? (ratedList.reduce((sum, p) => sum + Number(p.rating), 0) / ratedList.length).toFixed(1) : '-';
-
-                let statsHtml = `<span><strong class="text-purple-300">${filteredArchive.length}</strong> ${filteredArchive.length === 1 ? 'Run' : 'Runs'}</span>`;
-                if (totalDry > 0) statsHtml += `<span>Total Dry: <strong class="text-emerald-400">${totalDry.toFixed(1)}g</strong></span>`;
-                if (totalRosin > 0) statsHtml += `<span>Total Rosin: <strong class="text-amber-400">${totalRosin.toFixed(1)}g</strong></span>`;
-                if (avgRating !== '-') statsHtml += `<span>Avg: <strong class="text-purple-300">★ ${avgRating}</strong></span>`;
-                archiveStatsBar.innerHTML = statsHtml;
-                archiveStatsBar.classList.remove('hidden');
-
-                if (sortedArchive.length === 0) {
-                    archiveContainer.innerHTML = `<div class="bg-[#0d0f17]/60 border border-[#191d2c] rounded-2xl p-4 text-center"><p class="text-slate-500 text-xs italic">No archived grows match your search.</p></div>`;
-                } else {
-                    archiveContainer.innerHTML = sortedArchive.map(plant => {
-                        const totalDays = calculateDayNumber(getGrowStartDate(plant), plant.harvestedDate);
-                        const ratingVal = plant.rating !== undefined ? Number(plant.rating).toFixed(1) : '8.0';
-                        const dryWeight = parseFloat(plant.yieldData?.dry) || 0;
-                        const rosinPct = getRosinReturnPct(plant);
-                        const totalImages = countPlantImages(plant);
-                        const thumb = getLatestPlantThumbnail(plant);
-                        const flavors = (plant.sensory?.flavors || []).slice(0, 2);
-
-                        return `
-                            <div onclick="openDetail('${plant.id}')" class="uis-archive-card rounded-2xl p-3 cursor-pointer transition">
-                                <div class="flex items-center gap-3">
-                                    ${renderDayProgressRing(totalDays, true)}
-                                    <div class="min-w-0 flex-1 space-y-1.5">
-                                        <div class="flex justify-between items-start gap-2">
-                                            <div class="min-w-0">
-                                                <h3 class="text-base font-bold text-slate-100 leading-tight line-clamp-2">${escapeHtml(plant.strain)}</h3>
-                                                ${plant.breeder ? `<div class="text-xs text-purple-300/90 font-semibold truncate mt-0.5">${escapeHtml(plant.breeder)}</div>` : ''}
-                                            </div>
-                                            <span class="bg-purple-500/15 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded-lg text-xs font-extrabold shrink-0">★ ${ratingVal}</span>
-                                        </div>
-                                        <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                                            <span class="bg-[#090a0f] text-slate-400 border border-[#191d2c] px-2 py-0.5 rounded-md font-medium">${escapeHtml(plant.type || 'Autoflower')}</span>
-                                            <span class="text-slate-500">${formatDate(plant.harvestedDate)}</span>
-                                            ${dryWeight > 0 ? `<span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-md font-semibold inline-flex items-center gap-1">${svgIcon('scale')} ${dryWeight}g</span>` : ''}
-                                            ${rosinPct > 0 ? `<span class="bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded-md font-semibold inline-flex items-center gap-1">${svgIcon('jar')} ${rosinPct.toFixed(1)}%</span>` : ''}
-                                            ${flavors.map(f => `<span class="bg-[#090a0f] text-slate-300 border border-[#191d2c] px-2 py-0.5 rounded-md font-medium">${escapeHtml(f)}</span>`).join('')}
-                                            ${totalImages > 0 ? `<span class="bg-[#090a0f] text-slate-400 border border-[#191d2c] px-2 py-0.5 rounded-md inline-flex items-center gap-1">${svgIcon('camera')} ${totalImages}</span>` : ''}
-                                        </div>
-                                    </div>
-                                    ${thumb ? `<img src="${thumb}" class="w-12 h-12 rounded-xl object-cover border border-[#191d2c] shrink-0">` : ''}
-                                </div>
-                            </div>
-                        `;
-                    }).join('');
+        function checkUrlHashRouting() {
+            const hash = window.location.hash;
+            if (hash && hash.includes('#plant=')) {
+                const plantId = decodeURIComponent(hash.split('#plant=')[1].split('&')[0]);
+                if (plants.some(p => p.id === plantId)) {
+                    openDetail(plantId, true);
+                    try { history.replaceState({ view: 'detail', plantId, depth: 1 }, '', `#plant=${encodeURIComponent(plantId)}`); } catch (_) {}
                 }
             }
         }
+
+        window.addEventListener('hashchange', checkUrlHashRouting);
 
         function addPlant(e) {
             e.preventDefault();
@@ -3694,37 +3567,39 @@
             const genetics = document.getElementById('genetics-input').value.trim();
             const type = document.getElementById('plant-type-input').value;
             const date = document.getElementById('date-input').value;
-            const vaultSeedId = document.getElementById('selected-vault-seed-id')?.value || '';
+            const vaultSeedId = document.getElementById('selected-vault-seed-id').value;
             if (!strain || !date) return;
 
-            const isClone = type === 'Cutting / Clone';
-            const newId = String(Date.now());
             const newPlant = normalizePlant({
-                id: newId, strain, breeder, genetics, type, date,
-                sproutedDate: isClone ? date : null,
-                stages: { veg: [], flower: [], cured: [], extracts: [] },
-                metrics: [], curingLogs: [], pressLogs: [], hashLogs: [],
-                rating: 8.0, trichomes: { clear: 0, cloudy: 80, amber: 20 },
-                yieldData: { wet: '', dry: '', rosin: '' }
+                id: String(Date.now()), strain, breeder, genetics, type, date,
+                sproutedDate: null, lastWatered: null, harvestedDate: null,
+                rating: 8.0, metrics: [], curingLogs: [], pressLogs: [], hashLogs: [],
+                trichomes: { clear: 0, cloudy: 80, amber: 20 }, yieldData: { wet: '', dry: '', rosin: '' },
+                sensory: { flavors: [], loudness: 3, effects: [], notes: '' }, stages: {}
             });
 
-            if (vaultSeedId) {
-                const seedIdx = seedVault.findIndex(s => s.id === vaultSeedId);
-                if (seedIdx !== -1 && (parseInt(seedVault[seedIdx].qty, 10) || 0) > 0) {
-                    seedVault[seedIdx].qty = parseInt(seedVault[seedIdx].qty, 10) - 1;
-                    saveSeedVaultToStorage();
-                }
-                document.getElementById('selected-vault-seed-id').value = '';
-            }
-
-            plants.push(newPlant);
+            plants.unshift(newPlant);
             savePlantToDB(newPlant);
             markOnboardingComplete();
-            document.getElementById('plant-form').reset();
-            setDefaultDate();
+
+            if (vaultSeedId) {
+                const vSeed = seedVault.find(s => s.id === vaultSeedId);
+                if (vSeed && (parseInt(vSeed.qty, 10) || 0) > 0) {
+                    vSeed.qty = Math.max(0, (parseInt(vSeed.qty, 10) || 0) - 1);
+                    persistSeedVault();
+                    updateVaultHeaderBadge();
+                }
+            }
+
+            document.getElementById('strain-input').value = '';
+            document.getElementById('breeder-input').value = '';
+            document.getElementById('genetics-input').value = '';
+            document.getElementById('selected-vault-seed-id').value = '';
+            document.getElementById('new-plant-vault-select').value = '';
             toggleNewPlantForm(false);
-            openDetail(newId);
-            openNewPlantTagPrompt(newId);
+            renderDashboard();
+            openDetail(newPlant.id);
+            openNewPlantTagPrompt(newPlant.id);
         }
 
         function markSproutedToday() {
@@ -3736,427 +3611,569 @@
 
         function toggleSproutDatePicker() {
             const drawer = document.getElementById('sprout-date-drawer');
-            if (!drawer.classList.contains('hidden')) { drawer.classList.add('hidden'); return; }
+            const input = document.getElementById('inline-sprout-date');
+            if (!drawer || !input) return;
             const plant = plants.find(p => p.id === activePlantId);
-            document.getElementById('inline-sprout-date').value = plant?.sproutedDate || getTodayStr();
-            drawer.classList.remove('hidden');
+            input.value = plant?.sproutedDate || getTodayStr();
+            drawer.classList.toggle('hidden');
         }
 
         function saveCustomSproutDate() {
             const plant = plants.find(p => p.id === activePlantId);
-            const dateVal = document.getElementById('inline-sprout-date').value;
-            if (!plant || !dateVal) return;
-            plant.sproutedDate = dateVal;
+            const val = document.getElementById('inline-sprout-date').value;
+            if (!plant || !val) return;
+            plant.sproutedDate = val;
             savePlantToDB(plant);
             document.getElementById('sprout-date-drawer').classList.add('hidden');
             renderDetail();
         }
 
+        function changeArchiveSort(newSort) { archiveSort = newSort; renderDashboard(); }
+        function changeArchiveBreederFilter(val) { archiveBreederFilter = val; renderDashboard(); }
+
+        function renderDashboard() {
+            renderTentTelemetryCard();
+            updateBackupBadge();
+
+            const activeContainer = document.getElementById('plants-container');
+            const archiveContainer = document.getElementById('archive-container');
+            const archiveStatsBar = document.getElementById('archive-stats-bar');
+            const breederSelect = document.getElementById('archive-breeder-select');
+            const searchQuery = (document.getElementById('archive-search-input')?.value || '').trim().toLowerCase();
+
+            const activePlants = plants.filter(p => !p.harvestedDate);
+            const allArchivedPlants = plants.filter(p => p.harvestedDate);
+
+            document.getElementById('active-count-badge').textContent = `(${activePlants.length})`;
+            document.getElementById('archive-count-badge').textContent = `(${allArchivedPlants.length})`;
+
+            // Populate breeder dropdown for Archive
+            const breeders = Array.from(new Set(allArchivedPlants.map(p => p.breeder).filter(Boolean))).sort();
+            if (breeders.length > 0 && breederSelect) {
+                breederSelect.classList.remove('hidden');
+                if (!breeders.includes(archiveBreederFilter)) archiveBreederFilter = 'all';
+                breederSelect.innerHTML = `<option value="all">Breeder: All</option>` +
+                    breeders.map(b => `<option value="${escapeHtml(b)}" ${archiveBreederFilter === b ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('');
+            } else if (breederSelect) {
+                breederSelect.classList.add('hidden');
+                archiveBreederFilter = 'all';
+            }
+
+            // Filter Archive
+            let archivedPlants = allArchivedPlants.filter(p => {
+                if (archiveBreederFilter !== 'all' && p.breeder !== archiveBreederFilter) return false;
+                if (searchQuery) {
+                    const hay = `${p.strain} ${p.breeder} ${p.genetics} ${(p.sensory?.flavors || []).join(' ')} ${(p.sensory?.effects || []).join(' ')} ${p.sensory?.notes || ''}`.toLowerCase();
+                    if (!hay.includes(searchQuery)) return false;
+                }
+                return true;
+            });
+
+            if (archiveSort === 'rating') archivedPlants.sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0));
+            else if (archiveSort === 'rosin') archivedPlants.sort((a, b) => getRosinReturnPct(b) - getRosinReturnPct(a));
+            else if (archiveSort === 'yield') archivedPlants.sort((a, b) => (parseFloat(b.yieldData?.dry) || 0) - (parseFloat(a.yieldData?.dry) || 0));
+            else archivedPlants.sort((a, b) => String(b.harvestedDate || '').localeCompare(String(a.harvestedDate || '')));
+
+            // Render Active Plants as Compact 2-Column Grid
+            if (activePlants.length === 0) {
+                activeContainer.innerHTML = `
+                    <div class="col-span-2 text-center py-10 uis-card rounded-2xl border-dashed border-[#1e2336]">
+                        <div class="text-slate-600 mb-2">${svgIcon('sprout', 'text-2xl opacity-70')}</div>
+                        <p class="text-xs text-slate-400 font-semibold">No active plants yet.</p>
+                        <button type="button" onclick="toggleNewPlantForm(true)" class="mt-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-4 py-2 rounded-xl transition">+ Add Plant</button>
+                    </div>`;
+            } else {
+                activeContainer.innerHTML = activePlants.map(plant => {
+                    const isGerminating = !plant.sproutedDate;
+                    const germDays = isGerminating ? calculateDayNumber(plant.date) : 0;
+                    const days = !isGerminating ? calculateDayNumber(plant.sproutedDate) : 0;
+                    const waterDays = plant.lastWatered ? calculateElapsedDays(plant.lastWatered) : null;
+                    const needsWater = waterDays !== null && waterDays >= 3;
+                    const thumb = getLatestPlantThumbnail(plant);
+
+                    const ringHtml = isGerminating
+                        ? renderGerminatingRing(germDays, true)
+                        : renderDayProgressRing(days, false, true);
+
+                    const waterColor = needsWater ? 'text-amber-400' : 'text-blue-400';
+                    const waterText = waterDays === null ? '-' : (waterDays === 0 ? 'Today' : `${waterDays}d`);
+
+                    return `
+                        <div onclick="openDetail('${plant.id}')" class="uis-card uis-card-hover rounded-2xl overflow-hidden cursor-pointer transition shadow-lg flex flex-col">
+                            <div class="relative aspect-[4/3] bg-[#090a0f]">
+                                ${thumb
+                                    ? `<img src="${thumb}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover">`
+                                    : `<div class="w-full h-full flex items-center justify-center text-slate-600">${svgIcon('sprout', 'text-2xl opacity-50')}</div>`
+                                }
+                                <div class="absolute inset-0 bg-gradient-to-t from-[#12151f] via-transparent to-black/30"></div>
+                                <div class="absolute top-1.5 right-1.5">${ringHtml}</div>
+                            </div>
+                            <div class="p-2.5 flex-1 flex flex-col justify-between gap-2">
+                                <div class="min-w-0">
+                                    <h3 class="text-xs font-extrabold text-white leading-tight truncate">${escapeHtml(plant.strain)}</h3>
+                                    <div class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(plant.breeder || plant.type || 'Autoflower')}</div>
+                                </div>
+                                ${!isGerminating ? `
+                                    <div class="flex items-center justify-between pt-1.5 border-t border-[#1e2336]">
+                                        <span class="text-[11px] font-bold ${waterColor} inline-flex items-center gap-1">${svgIcon('water')} ${waterText}</span>
+                                        <button type="button" onclick="quickWaterFromDashboard(event, '${plant.id}')" class="bg-blue-500/15 hover:bg-blue-500/30 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded-lg text-[10px] font-bold transition">Water</button>
+                                    </div>
+                                ` : `
+                                    <div class="flex items-center justify-between pt-1.5 border-t border-[#1e2336]">
+                                        <span class="text-[11px] font-bold text-emerald-400">Germinating</span>
+                                    </div>
+                                `}
+                            </div>
+                        </div>`;
+                }).join('');
+            }
+
+            // Render Archive
+            if (allArchivedPlants.length === 0) {
+                archiveStatsBar.classList.add('hidden');
+                archiveContainer.innerHTML = `<div class="text-center py-10 uis-card rounded-2xl border-dashed border-[#1e2336] text-xs text-slate-500">No archived harvests yet.</div>`;
+            } else {
+                const totalDry = archivedPlants.reduce((sum, p) => sum + (parseFloat(p.yieldData?.dry) || 0), 0);
+                const rated = archivedPlants.filter(p => p.rating !== undefined && !isNaN(Number(p.rating)));
+                const avgRating = rated.length ? (rated.reduce((sum, p) => sum + Number(p.rating), 0) / rated.length).toFixed(1) : '-';
+                const withRosin = archivedPlants.map(p => getRosinReturnPct(p)).filter(v => v > 0);
+                const bestRosin = withRosin.length ? `${Math.max(...withRosin).toFixed(1)}%` : '-';
+
+                archiveStatsBar.classList.remove('hidden');
+                archiveStatsBar.innerHTML = `
+                    <span>Runs: <strong class="text-slate-200">${archivedPlants.length}</strong></span>
+                    <span>Total Dry: <strong class="text-emerald-400">${totalDry.toFixed(1)}g</strong></span>
+                    <span>Avg: <strong class="text-purple-300">★ ${avgRating}</strong></span>
+                    <span>Best Rosin: <strong class="text-amber-400">${bestRosin}</strong></span>
+                `;
+
+                if (archivedPlants.length === 0) {
+                    archiveContainer.innerHTML = `<div class="text-center py-8 uis-card rounded-2xl border-dashed border-[#1e2336] text-xs text-slate-500">No matching harvests found.</div>`;
+                } else {
+                    archiveContainer.innerHTML = archivedPlants.map(plant => {
+                        const days = calculateDayNumber(getGrowStartDate(plant), plant.harvestedDate);
+                        const rating = plant.rating !== undefined ? Number(plant.rating).toFixed(1) : '8.0';
+                        const dry = parseFloat(plant.yieldData?.dry) || 0;
+                        const rosinPct = getRosinReturnPct(plant);
+                        const thumb = getLatestPlantThumbnail(plant);
+
+                        return `
+                            <div onclick="openDetail('${plant.id}')" class="uis-archive-card rounded-2xl p-3 cursor-pointer transition">
+                                <div class="flex items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                                        ${renderDayProgressRing(days, true, true)}
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <h3 class="font-bold text-sm text-slate-200 truncate">${escapeHtml(plant.strain)}</h3>
+                                                <span class="bg-purple-500/15 text-purple-300 border border-purple-500/25 px-1.5 py-0.5 rounded text-xs font-extrabold">★ ${rating}</span>
+                                            </div>
+                                            <div class="text-xs text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                                                ${plant.breeder ? `<span class="text-emerald-300/80 font-semibold">${escapeHtml(plant.breeder)}</span><span>•</span>` : ''}
+                                                <span>${formatDate(plant.harvestedDate)}</span>
+                                                ${dry > 0 ? `<span>• <strong class="text-emerald-400">${dry}g</strong></span>` : ''}
+                                                ${rosinPct > 0 ? `<span>• <strong class="text-amber-400">${rosinPct.toFixed(1)}%</strong></span>` : ''}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    ${thumb ? `<img src="${thumb}" alt="" loading="lazy" decoding="async" class="w-12 h-12 rounded-xl object-cover border border-[#191d2c] shrink-0">` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+
         function openDetail(id, openedViaTag = false, fromPopState = false) {
+            closePlantActionsMenu();
             activePlantId = String(id);
             currentCategory = 'all';
             compareMode = false;
             compareSelection = [];
             compareSourcePlantId = activePlantId;
-            const compareBar = document.getElementById('compare-mode-bar');
-            if (compareBar) compareBar.classList.add('hidden');
-
-            document.getElementById('sprout-date-drawer').classList.add('hidden');
-            document.getElementById('water-date-drawer').classList.add('hidden');
-            const banner = document.getElementById('tag-opened-banner');
-            if (banner) banner.classList.toggle('hidden', !openedViaTag);
-
-            try {
-                const targetHash = `#plant=${encodeURIComponent(activePlantId)}`;
-                if (fromPopState || history.state?.view === 'detail') history.replaceState({ view: 'detail', plantId: activePlantId, depth: 1 }, '', targetHash);
-                else history.pushState({ view: 'detail', plantId: activePlantId, depth: 1 }, '', targetHash);
-            } catch (_) {}
+            document.getElementById('compare-mode-bar').classList.add('hidden');
+            document.getElementById('btn-toggle-compare').className = 'bg-[#181d2e] hover:bg-[#22283d] text-slate-300 border border-[#2a324d] px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1';
 
             document.getElementById('view-dashboard').classList.add('hidden');
             document.getElementById('view-seed-vault').classList.add('hidden');
             document.getElementById('view-detail').classList.remove('hidden');
+            document.getElementById('tag-opened-banner').classList.toggle('hidden', !openedViaTag);
+            document.getElementById('sprout-date-drawer').classList.add('hidden');
+            document.getElementById('water-date-drawer').classList.add('hidden');
             setActiveNavTab('plants');
+
+            if (!fromPopState) {
+                try { history.pushState({ view: 'detail', plantId: activePlantId, depth: 1 }, '', `#plant=${encodeURIComponent(activePlantId)}`); } catch (_) {}
+            }
+
             switchDetailTab(activeDetailTab);
             renderDetail();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
         function goHome(fromPopState = false) {
+            closePlantActionsMenu();
             activePlantId = null; compareMode = false; compareSelection = [];
             hideAllModalsDOM(); toggleNewPlantForm(false);
-            try {
-                const cleanUrl = window.location.pathname + window.location.search;
-                if (fromPopState) history.replaceState({ view: 'dashboard', depth: 0 }, '', cleanUrl);
-                else if (window.location.hash || history.state?.view === 'detail' || history.state?.view === 'vault') history.pushState({ view: 'dashboard', depth: 0 }, '', cleanUrl);
-            } catch (_) {}
             document.getElementById('view-detail').classList.add('hidden');
             document.getElementById('view-seed-vault').classList.add('hidden');
             document.getElementById('view-dashboard').classList.remove('hidden');
             setActiveNavTab('plants');
+            if (!fromPopState) {
+                try { history.pushState({ view: 'dashboard', depth: 0 }, '', window.location.pathname + window.location.search); } catch (_) {}
+            }
             renderDashboard();
         }
 
-        function archivePlant() {
+        function harvestPlant() {
             const plant = plants.find(p => p.id === activePlantId);
             if (!plant) return;
             plant.harvestedDate = getTodayStr();
             savePlantToDB(plant); renderDetail();
         }
 
-        function unarchivePlant() {
+        function undoHarvest() {
             const plant = plants.find(p => p.id === activePlantId);
             if (!plant) return;
             plant.harvestedDate = null;
             savePlantToDB(plant); renderDetail();
         }
 
-        function recordWatering(customDate = null) {
+        function recordWatering() {
             const plant = plants.find(p => p.id === activePlantId);
             if (!plant) return;
-            plant.lastWatered = customDate || getTodayStr();
+            plant.lastWatered = getTodayStr();
             savePlantToDB(plant); renderDetail();
+            showAppToast('✓ Watering logged for today', 'success');
         }
 
         function toggleWaterDatePicker() {
             const drawer = document.getElementById('water-date-drawer');
-            if (!drawer.classList.contains('hidden')) { drawer.classList.add('hidden'); return; }
+            const input = document.getElementById('inline-water-date');
+            if (!drawer || !input) return;
             const plant = plants.find(p => p.id === activePlantId);
-            document.getElementById('inline-water-date').value = plant?.lastWatered ? extractLocalDateStr(plant.lastWatered) : getTodayStr();
-            drawer.classList.remove('hidden');
+            input.value = plant?.lastWatered || getTodayStr();
+            drawer.classList.toggle('hidden');
         }
 
         function saveCustomWaterDate() {
-            const dateVal = document.getElementById('inline-water-date').value;
-            if (!dateVal) return;
-            recordWatering(dateVal);
+            const plant = plants.find(p => p.id === activePlantId);
+            const val = document.getElementById('inline-water-date').value;
+            if (!plant || !val) return;
+            plant.lastWatered = val;
+            savePlantToDB(plant);
             document.getElementById('water-date-drawer').classList.add('hidden');
-        }
-
-        function getPhotoAgeBadgeText(plant, photoDateIso) {
-            if (!plant || !photoDateIso) return null;
-            const photoLocalDate = parseLocalDate(photoDateIso);
-            if (!plant.sproutedDate || photoLocalDate < parseLocalDate(plant.sproutedDate)) {
-                return `Germ D${calculateDayNumber(plant.date, photoLocalDate)}`;
-            }
-            const pDay = calculateDayNumber(plant.sproutedDate, photoLocalDate);
-            return `D${pDay} • W${getWeekNumber(pDay)}`;
+            renderDetail();
         }
 
         function renderDetail() {
             const plant = plants.find(p => p.id === activePlantId);
             if (!plant) return goHome();
-
             const isArchived = !!plant.harvestedDate;
             const isGerminating = !isArchived && !plant.sproutedDate;
-            const germDays = calculateDayNumber(plant.date);
-            const days = isArchived ? calculateDayNumber(getGrowStartDate(plant), plant.harvestedDate) : (isGerminating ? 1 : calculateDayNumber(plant.sproutedDate));
-            const week = getWeekNumber(days);
 
-            document.getElementById('detail-strain').innerText = plant.strain;
-
-            const geneticsRow = document.getElementById('detail-genetics-row');
-            if (plant.genetics) { document.getElementById('detail-genetics-text').innerText = plant.genetics; geneticsRow.classList.remove('hidden'); }
-            else geneticsRow.classList.add('hidden');
+            document.getElementById('detail-strain').textContent = plant.strain;
+            const genRow = document.getElementById('detail-genetics-row');
+            if (plant.genetics) { document.getElementById('detail-genetics-text').textContent = plant.genetics; genRow.classList.remove('hidden'); }
+            else genRow.classList.add('hidden');
 
             const breederWrap = document.getElementById('detail-breeder-wrap');
             const breederSep = document.getElementById('detail-breeder-sep');
-            if (plant.breeder) { breederWrap.innerText = plant.breeder; breederWrap.classList.remove('hidden'); breederSep.classList.remove('hidden'); }
-            else { breederWrap.classList.add('hidden'); breederSep.classList.add('hidden'); }
+            if (plant.breeder) {
+                breederWrap.textContent = plant.breeder;
+                breederWrap.classList.remove('hidden'); breederSep.classList.remove('hidden');
+            } else { breederWrap.classList.add('hidden'); breederSep.classList.add('hidden'); }
 
-            document.getElementById('detail-type-badge').innerText = plant.type || 'Autoflower';
-            document.getElementById('detail-date').innerText = formatDate(plant.date);
+            document.getElementById('detail-type-badge').textContent = plant.type || 'Autoflower';
+            document.getElementById('detail-date').textContent = formatDate(plant.date);
 
-            const sproutedDateWrap = document.getElementById('detail-sprouted-date-wrap');
-            if (plant.sproutedDate && plant.sproutedDate !== plant.date) {
-                document.getElementById('detail-sprouted-date').innerText = formatDate(plant.sproutedDate);
-                sproutedDateWrap.classList.remove('hidden');
-            } else sproutedDateWrap.classList.add('hidden');
+            const sproutWrap = document.getElementById('detail-sprouted-date-wrap');
+            if (plant.sproutedDate) {
+                document.getElementById('detail-sprouted-date').textContent = formatDate(plant.sproutedDate);
+                sproutWrap.classList.remove('hidden');
+            } else sproutWrap.classList.add('hidden');
 
-            document.getElementById('detail-ring-slot').innerHTML = isGerminating ? renderGerminatingRing(germDays) : renderDayProgressRing(days, isArchived);
-
-            const phaseLabelEl = document.getElementById('detail-phase-label');
-            const subStatusEl = document.getElementById('detail-sub-status');
-            if (isArchived) {
-                phaseLabelEl.textContent = 'Completed Cycle'; phaseLabelEl.className = 'text-sm font-bold text-purple-300 block truncate';
-                subStatusEl.textContent = `${days} ${days === 1 ? 'Day' : 'Days'} Total • Week ${week}`;
-            } else if (isGerminating) {
-                phaseLabelEl.textContent = 'Germinating'; phaseLabelEl.className = 'text-sm font-bold text-emerald-400 block truncate';
-                subStatusEl.textContent = `Day ${germDays} in propagation • Tap Sprouted! when emerged`;
-            } else {
-                phaseLabelEl.textContent = getGrowthPhaseDescription(days); phaseLabelEl.className = 'text-sm font-bold text-white block truncate';
-                subStatusEl.textContent = `Day ${days} • Week ${week}`;
-            }
-
-            const badge = document.getElementById('archive-badge');
             const actionContainer = document.getElementById('action-harvest-container');
+            const badge = document.getElementById('archive-badge');
             const harvestDateWrap = document.getElementById('detail-harvest-date-wrap');
-            const germActionBox = document.getElementById('germinating-action-box');
-            const waterWidget = document.getElementById('water-widget-box');
+            const germBox = document.getElementById('germinating-action-box');
+            const waterBox = document.getElementById('water-widget-box');
             const archiveCompactStats = document.getElementById('archive-compact-stats');
-            const addImageTopBtn = document.getElementById('btn-add-image-top');
-            const quickActionsBar = document.getElementById('detail-quick-actions');
+            const curingSection = document.getElementById('curing-section');
+            const addImageBtn = document.getElementById('btn-add-image-top');
+            const compareBtn = document.getElementById('btn-toggle-compare');
+            const metricsBtn = document.getElementById('btn-open-metrics');
+            const qaBar = document.getElementById('detail-quick-actions');
             const qaWaterBtn = document.getElementById('qa-water-btn');
             const qaSproutBtn = document.getElementById('qa-sprout-btn');
-            const btnOpenMetrics = document.getElementById('btn-open-metrics');
-            const curingSection = document.getElementById('curing-section');
 
             if (isArchived) {
-                badge.classList.remove('hidden'); harvestDateWrap.classList.remove('hidden');
-                document.getElementById('detail-harvest-date').innerText = formatDate(plant.harvestedDate);
-                germActionBox.classList.add('hidden'); waterWidget.classList.add('hidden');
-                archiveCompactStats.classList.remove('hidden'); quickActionsBar.classList.add('hidden');
-                addImageTopBtn.classList.remove('hidden'); btnOpenMetrics.classList.remove('hidden');
-                curingSection.classList.remove('hidden');
-                actionContainer.innerHTML = `<button onclick="unarchivePlant()" class="bg-[#181d2e] hover:bg-[#22283d] text-slate-300 border border-[#1e2336] px-3 py-1.5 rounded-xl text-xs font-semibold transition">Reopen Grow</button>`;
+                badge.classList.remove('hidden');
+                harvestDateWrap.classList.remove('hidden');
+                document.getElementById('detail-harvest-date').textContent = formatDate(plant.harvestedDate);
+                germBox.classList.add('hidden'); waterBox.classList.add('hidden');
+                archiveCompactStats.classList.remove('hidden'); curingSection.classList.remove('hidden');
+                addImageBtn.classList.remove('hidden'); metricsBtn.classList.add('hidden');
+                qaBar.classList.add('hidden');
+
+                const totalDays = calculateDayNumber(getGrowStartDate(plant), plant.harvestedDate);
+                document.getElementById('detail-ring-slot').innerHTML = renderDayProgressRing(totalDays, true);
+                document.getElementById('detail-phase-label').textContent = 'Harvested';
+                document.getElementById('detail-sub-status').textContent = `${totalDays} Days • Week ${getWeekNumber(totalDays)} Total`;
+
                 renderLockedRatingState(plant); updateArchiveYieldPill(plant);
+                actionContainer.innerHTML = `<button onclick="undoHarvest()" class="bg-[#12151f] hover:bg-[#181d2e] text-slate-300 border border-[#1e2336] text-xs font-semibold px-3 py-1.5 rounded-xl transition inline-flex items-center gap-1.5">${svgIcon('clock')} Reactivate</button>`;
             } else {
                 badge.classList.add('hidden'); harvestDateWrap.classList.add('hidden');
-                archiveCompactStats.classList.add('hidden'); document.getElementById('rating-edit-view').classList.add('hidden');
-                quickActionsBar.classList.remove('hidden'); addImageTopBtn.classList.add('hidden');
-                btnOpenMetrics.classList.add('hidden'); curingSection.classList.add('hidden');
+                archiveCompactStats.classList.add('hidden'); curingSection.classList.add('hidden');
+                addImageBtn.classList.add('hidden'); metricsBtn.classList.add('hidden');
+                qaBar.classList.remove('hidden');
 
                 if (isGerminating) {
-                    germActionBox.classList.remove('hidden'); waterWidget.classList.add('hidden');
+                    const germDays = calculateDayNumber(plant.date);
+                    germBox.classList.remove('hidden'); waterBox.classList.add('hidden');
                     qaWaterBtn.classList.add('hidden'); qaSproutBtn.classList.remove('hidden');
+                    document.getElementById('detail-ring-slot').innerHTML = renderGerminatingRing(germDays);
+                    document.getElementById('detail-phase-label').textContent = 'Germinating';
+                    document.getElementById('detail-sub-status').textContent = `${germDays} ${germDays === 1 ? 'Day' : 'Days'} since planted • Tap Sprouted!`;
                 } else {
-                    germActionBox.classList.add('hidden'); waterWidget.classList.remove('hidden');
+                    const days = calculateDayNumber(plant.sproutedDate);
+                    germBox.classList.add('hidden'); waterBox.classList.remove('hidden');
                     qaWaterBtn.classList.remove('hidden'); qaSproutBtn.classList.add('hidden');
-                    const waterDisplay = document.getElementById('water-days-ago');
-                    const qaWaterLabel = document.getElementById('qa-water-label');
+                    document.getElementById('detail-ring-slot').innerHTML = renderDayProgressRing(days, false);
+                    document.getElementById('detail-phase-label').textContent = getGrowthPhaseDescription(days);
+                    document.getElementById('detail-sub-status').textContent = `Day ${days} • Week ${getWeekNumber(days)} (${Math.min(100, Math.round((days / TARGET_CYCLE_DAYS) * 100))}%)`;
+                    const wEl = document.getElementById('water-days-ago');
+                    const qaWaterLbl = document.getElementById('qa-water-label');
                     if (plant.lastWatered) {
                         const wDays = calculateElapsedDays(plant.lastWatered);
-                        waterDisplay.innerText = wDays === 0 ? "Today" : `${wDays} ${wDays === 1 ? 'day' : 'days'} ago`;
-                        if (qaWaterLabel) qaWaterLabel.textContent = wDays === 0 ? 'Watered today' : `Water (${wDays}d)`;
+                        wEl.textContent = wDays === 0 ? "Today" : `${wDays}d ago`;
+                        if (qaWaterLbl) qaWaterLbl.textContent = wDays === 0 ? "Watered" : "Water";
                     } else {
-                        waterDisplay.innerText = "Not logged";
-                        if (qaWaterLabel) qaWaterLabel.textContent = 'Water';
+                        wEl.textContent = "Never";
+                        if (qaWaterLbl) qaWaterLbl.textContent = "Water";
                     }
                 }
-                actionContainer.innerHTML = `<button onclick="archivePlant()" class="bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 px-3 py-1.5 rounded-xl text-xs font-bold transition">Harvest & Archive</button>`;
+                actionContainer.innerHTML = `<button onclick="harvestPlant()" class="bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 text-xs font-bold px-3.5 py-1.5 rounded-xl transition">Harvest & Archive</button>`;
             }
 
-            if (plant.trichomes) {
-                document.getElementById('tri-clear').value = plant.trichomes.clear ?? 0;
-                document.getElementById('tri-cloudy').value = plant.trichomes.cloudy ?? 80;
-                document.getElementById('tri-amber').value = plant.trichomes.amber ?? 20;
-                updateTrichomeVisual();
-            }
+            const totalPhotosAnyPlant = plants.reduce((acc, p) => acc + countPlantImages(p), 0);
+            compareBtn.classList.toggle('hidden', totalPhotosAnyPlant < 2);
 
-            if (plant.yieldData) {
-                document.getElementById('calc-wet').value = plant.yieldData.wet || '';
-                document.getElementById('calc-dry').value = plant.yieldData.dry || '';
-                document.getElementById('calc-rosin').value = plant.yieldData.rosin || '';
-                syncRosinFromPressLogs(plant);
-            }
+            const logsBadgeCount = (plant.metrics?.length || 0) + (isArchived ? (plant.curingLogs?.length || 0) : 0);
+            document.getElementById('tab-badge-logs').textContent = logsBadgeCount > 0 ? `(${logsBadgeCount})` : '';
 
-            renderSensoryEditor(plant);
+            document.getElementById('tri-clear').value = plant.trichomes.clear || 0;
+            document.getElementById('tri-cloudy').value = plant.trichomes.cloudy || 0;
+            document.getElementById('tri-amber').value = plant.trichomes.amber || 0;
+            updateTrichomeVisual();
 
-            const totalPhotos = countPlantImages(plant);
-            const totalAllPlantsPhotos = plants.reduce((acc, p) => acc + countPlantImages(p), 0);
-            document.getElementById('gallery-total-badge').textContent = totalPhotos;
-            document.getElementById('btn-toggle-compare').classList.toggle('hidden', totalAllPlantsPhotos < 2);
+            document.getElementById('calc-wet').value = plant.yieldData.wet || '';
+            document.getElementById('calc-dry').value = plant.yieldData.dry || '';
+            document.getElementById('calc-rosin').value = plant.yieldData.rosin || '';
+            syncRosinFromPressLogs(plant);
 
-            const galleryPlant = (compareMode && compareSourcePlantId) ? (plants.find(p => p.id === compareSourcePlantId) || plant) : plant;
-            const stageCounts = {};
-            let galleryTotal = 0;
-            stageKeys.forEach(sk => { const c = Array.isArray(galleryPlant.stages?.[sk]) ? galleryPlant.stages[sk].length : 0; stageCounts[sk] = c; galleryTotal += c; });
-            if (currentCategory !== 'all' && stageCounts[currentCategory] === 0) currentCategory = 'all';
+            renderHashLogs(); renderPressLogs(); renderSensoryEditor(plant);
 
-            const filterPillsContainer = document.getElementById('gallery-filter-pills');
-            const pillDefs = [{ key: 'all', label: 'All', count: galleryTotal }].concat(
-                stageKeys.filter(sk => stageCounts[sk] > 0).map(sk => ({ key: sk, label: shortCategories[sk], count: stageCounts[sk] }))
-            );
+            const displayPlant = (compareMode && compareSourcePlantId) ? (plants.find(p => p.id === compareSourcePlantId) || plant) : plant;
+            const totalImages = countPlantImages(displayPlant);
+            document.getElementById('gallery-total-badge').textContent = `${totalImages} ${totalImages === 1 ? 'photo' : 'photos'}`;
 
-            if (galleryTotal > 0) {
-                filterPillsContainer.classList.remove('hidden');
-                filterPillsContainer.innerHTML = pillDefs.map(pill => {
-                    const cls = currentCategory === pill.key
-                        ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40 font-bold'
-                        : 'bg-[#090a0f] text-slate-400 border-[#1e2336] hover:text-slate-200 font-semibold';
-                    return `<button type="button" onclick="switchCategory('${pill.key}')" class="border px-2.5 py-1 rounded-lg text-xs transition ${cls}">${pill.label} (${pill.count})</button>`;
-                }).join('');
-            } else {
-                filterPillsContainer.classList.add('hidden');
-                filterPillsContainer.innerHTML = '';
-            }
+            const filterPills = document.getElementById('gallery-filter-pills');
+            const filterDefs = [{ key: 'all', label: 'All', count: totalImages }, ...stageKeys.map(sk => ({ key: sk, label: shortCategories[sk], count: (displayPlant.stages?.[sk] || []).length }))];
+            filterPills.innerHTML = filterDefs.map(f => {
+                const isActive = currentCategory === f.key;
+                const cls = isActive ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40 font-bold' : 'bg-[#090a0f] text-slate-400 border-[#1e2336] hover:text-slate-200 font-medium';
+                return `<button type="button" onclick="selectCategory('${f.key}')" class="border px-2.5 py-1 rounded-lg text-xs transition ${cls}">${f.label} <span class="opacity-70 ml-0.5">${f.count}</span></button>`;
+            }).join('');
 
             const grid = document.getElementById('category-grid');
-            const itemsToDisplay = [];
+            const itemsToRender = [];
             (currentCategory === 'all' ? stageKeys : [currentCategory]).forEach(sk => {
-                (galleryPlant.stages?.[sk] || []).forEach((item, idx) => itemsToDisplay.push({ stageKey: sk, index: idx, item }));
+                (displayPlant.stages?.[sk] || []).forEach((item, index) => itemsToRender.push({ stageKey: sk, index, item }));
             });
 
-            if (itemsToDisplay.length === 0) {
-                grid.className = '';
-                grid.innerHTML = `<div class="py-7 text-center border border-dashed border-[#1e2336] rounded-xl text-xs text-slate-500">No photos uploaded yet</div>`;
+            if (itemsToRender.length === 0) {
+                grid.className = 'block';
+                grid.innerHTML = `<div class="py-10 text-center text-xs text-slate-500 border border-dashed border-[#1e2336] rounded-xl bg-[#090a0f]">No photos in ${currentCategory === 'all' ? 'gallery' : categories[currentCategory]} yet.</div>`;
             } else {
                 grid.className = 'grid grid-cols-2 sm:grid-cols-3 gap-2.5';
-                grid.innerHTML = itemsToDisplay.map(({ stageKey, index, item }) => {
-                    const ageBadge = getPhotoAgeBadgeText(galleryPlant, item.date);
-                    const stageLabel = shortCategories[stageKey] || stageKey;
-                    const commentText = item.comment || '';
-                    const compareIdx = compareSelection.findIndex(s => s.plantId === galleryPlant.id && s.stageKey === stageKey && s.index === index);
-                    const isSelectedForCompare = compareIdx !== -1;
-                    const compareLetter = compareIdx === 0 ? 'A' : (compareIdx === 1 ? 'B' : '');
-                    const cardBorder = compareMode
-                        ? (isSelectedForCompare ? 'border-2 border-purple-500 ring-2 ring-purple-500/30' : 'border border-dashed border-purple-500/40 opacity-85 hover:opacity-100')
-                        : 'border border-[#1e2336]';
-                    const clickHandler = compareMode ? `handleComparePhotoClick('${galleryPlant.id}', '${stageKey}', ${index})` : `openLightbox('${stageKey}', ${index})`;
+                grid.innerHTML = itemsToRender.map(({ stageKey, index, item }) => {
+                    const ageBadge = getPhotoAgeBadgeText(displayPlant, item.date);
+                    const selIdx = compareMode ? compareSelection.findIndex(s => s.plantId === displayPlant.id && s.stageKey === stageKey && s.index === index) : -1;
+                    const cardBorder = selIdx === 0 ? 'border-2 border-emerald-400 ring-2 ring-emerald-500/40' : (selIdx === 1 ? 'border-2 border-purple-400 ring-2 ring-purple-500/40' : 'border border-[#1e2336]');
+                    const clickHandler = compareMode ? `handleComparePhotoClick('${displayPlant.id}', '${stageKey}', ${index})` : `openLightbox('${stageKey}', ${index})`;
 
                     return `
                         <div class="relative group bg-[#090a0f] rounded-xl overflow-hidden ${cardBorder} flex flex-col">
                             <div onclick="${clickHandler}" class="relative aspect-square overflow-hidden cursor-pointer">
-                                <img src="${item.image}" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
+                                <img src="${item.image}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
                                 <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25 pointer-events-none"></div>
-                                ${compareMode ? `
-                                    <span class="absolute top-1.5 left-1.5 ${isSelectedForCompare ? 'bg-purple-600 text-white' : 'bg-black/70 text-slate-300 border border-white/20'} px-2 py-0.5 rounded-md text-xs font-black">
-                                        ${isSelectedForCompare ? `Selected ${compareLetter}` : '+ Select'}
-                                    </span>
-                                ` : `
-                                    ${ageBadge ? `<span class="absolute top-1.5 left-1.5 bg-black/75 text-white border border-white/10 px-1.5 py-0.5 rounded-md text-xs font-bold">${ageBadge}</span>` : ''}
-                                    <span class="absolute bottom-1.5 left-1.5 bg-emerald-950/85 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 rounded-md text-xs font-semibold">${stageLabel}</span>
-                                `}
+                                ${selIdx !== -1 ? `<span class="absolute top-1.5 left-1.5 ${selIdx === 0 ? 'bg-emerald-600' : 'bg-purple-600'} text-white font-black text-xs px-2 py-0.5 rounded-md shadow z-20">${selIdx === 0 ? 'A' : 'B'}</span>`
+                                    : (currentCategory === 'all' ? `<span class="absolute top-1.5 left-1.5 bg-black/70 backdrop-blur-sm text-emerald-300 border border-white/10 px-1.5 py-0.5 rounded-md text-xs font-bold">${shortCategories[stageKey]}</span>` : '')}
+                                ${ageBadge ? `<span class="absolute bottom-1.5 left-1.5 bg-black/75 backdrop-blur-sm text-white border border-white/15 px-1.5 py-0.5 rounded-md text-xs font-bold pointer-events-none">${ageBadge}</span>` : ''}
+                                ${!compareMode ? `<button onclick="event.stopPropagation(); deleteImage('${stageKey}', ${index})" class="absolute top-1.5 right-1.5 bg-black/70 hover:bg-red-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs transition" title="Delete photo">✕</button>` : ''}
                             </div>
-                            ${!compareMode ? `<button onclick="deleteImage('${stageKey}', ${index})" class="absolute top-1.5 right-1.5 bg-red-600/90 hover:bg-red-500 text-white rounded-lg w-6 h-6 text-xs flex items-center justify-center opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition shadow" title="Delete Photo">✕</button>` : ''}
-                            ${commentText ? `<div onclick="${clickHandler}" class="p-2 text-xs text-slate-300 border-t border-[#1e2336] line-clamp-2 cursor-pointer flex items-center gap-1">${svgIcon('comment')} <span>${escapeHtml(commentText)}</span></div>` : ''}
+                            ${item.comment ? `<div onclick="${clickHandler}" class="px-2 py-1.5 bg-[#0d0f17] text-xs text-slate-300 truncate cursor-pointer border-t border-[#1e2336]">${escapeHtml(item.comment)}</div>` : ''}
                         </div>
                     `;
                 }).join('');
             }
-
-            const totalLogs = (plant.metrics?.length || 0) + (plant.curingLogs?.length || 0);
-            document.getElementById('tab-badge-logs').textContent = totalLogs > 0 ? `(${totalLogs})` : '';
-            renderMetrics(); renderCuringLogs(); renderPressLogs(); renderHashLogs();
+            renderMetrics(); if (isArchived) renderCuringLogs();
         }
 
-        /* --- Curing Logs --- */
-        function openCuringModal(editIndex = null) {
-            const plant = plants.find(p => p.id === activePlantId);
-            editingCuringIndex = editIndex;
-            const titleEl = document.getElementById('curing-modal-title');
-            const btnEl = document.getElementById('btn-save-curing');
-            if (editIndex !== null && plant?.curingLogs?.[editIndex]) {
-                const entry = plant.curingLogs[editIndex];
-                titleEl.textContent = 'Edit Curing Log'; btnEl.textContent = 'Update';
-                document.getElementById('curing-date').value = extractLocalDateStr(entry.date) || getTodayStr();
-                document.getElementById('curing-rh').value = entry.rh || '';
-                document.getElementById('curing-note').value = entry.note || '';
-            } else {
-                titleEl.textContent = 'New Curing Log'; btnEl.textContent = 'Save';
-                document.getElementById('curing-date').value = getTodayStr();
-                document.getElementById('curing-rh').value = '';
-                document.getElementById('curing-note').value = '';
-            }
-            document.getElementById('curing-modal').classList.remove('hidden');
-            pushModalHistory('curing-modal');
+        function getPhotoAgeBadgeText(plant, photoDateIso) {
+            if (!photoDateIso || !plant) return '';
+            if (!plant.sproutedDate) return `Germ D${calculateDayNumber(plant.date, photoDateIso)}`;
+            const photoDay = parseLocalDate(photoDateIso), sproutDay = parseLocalDate(plant.sproutedDate);
+            if (photoDay < sproutDay) return `Germ D${calculateDayNumber(plant.date, photoDateIso)}`;
+            const dNum = calculateDayNumber(plant.sproutedDate, photoDateIso);
+            return `D${dNum} • W${getWeekNumber(dNum)}`;
         }
 
-        function closeCuringModal() { editingCuringIndex = null; document.getElementById('curing-modal').classList.add('hidden'); popModalHistoryIfActive('curing-modal'); }
+        function selectCategory(catKey) { currentCategory = catKey; renderDetail(); }
 
-        function saveCuringLog() {
+        function openSourceModal() {
+            activeStageKey = currentCategory === 'all' ? 'veg' : currentCategory;
+            setUploadStage(activeStageKey);
+            document.getElementById('source-modal').classList.remove('hidden');
+            pushModalHistory('source-modal');
+        }
+
+        function setUploadStage(stageKey) {
+            activeStageKey = stageKey;
+            const selector = document.getElementById('upload-stage-selector');
+            if (!selector) return;
+            selector.innerHTML = stageKeys.map(sk => {
+                const cls = activeStageKey === sk ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/50 font-bold' : 'bg-[#090a0f] text-slate-400 border-[#1e2336] hover:text-slate-200 font-medium';
+                return `<button type="button" onclick="setUploadStage('${sk}')" class="border py-2 rounded-xl text-xs transition ${cls}">${shortCategories[sk]}</button>`;
+            }).join('');
+        }
+
+        function closeSourceModal() { document.getElementById('source-modal').classList.add('hidden'); popModalHistoryIfActive('source-modal'); }
+
+        function triggerFileCapture(type) {
+            if (type === 'camera') document.getElementById('hidden-camera-input').click();
+            else document.getElementById('hidden-file-input').click();
+        }
+
+        function handleImageSelected(e) {
+            const files = Array.from(e.target.files || []);
+            if (files.length === 0) return;
+            e.target.value = '';
+            Promise.all(files.map(readAndResizeImage)).then(results => {
+                pendingImagesData = results.filter(Boolean);
+                if (pendingImagesData.length === 0) return;
+                document.getElementById('source-modal').classList.add('hidden');
+                document.getElementById('feedback-preview-img').src = pendingImagesData[0];
+                const badge = document.getElementById('feedback-count-badge');
+                if (pendingImagesData.length > 1) { badge.textContent = `${pendingImagesData.length} photos selected`; badge.classList.remove('hidden'); }
+                else badge.classList.add('hidden');
+                document.getElementById('comment-input').value = '';
+                document.getElementById('feedback-modal').classList.remove('hidden');
+                pushModalHistory('feedback-modal');
+            });
+        }
+
+        function readAndResizeImage(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas');
+                        const MAX_SIZE = 1000;
+                        let width = img.width, height = img.height;
+                        if (width > height) { if (width > MAX_SIZE) { height *= MAX_SIZE / width; width = MAX_SIZE; } }
+                        else { if (height > MAX_SIZE) { width *= MAX_SIZE / height; height = MAX_SIZE; } }
+                        canvas.width = width; canvas.height = height;
+                        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+                        resolve(canvas.toDataURL('image/jpeg', 0.8));
+                    };
+                    img.onerror = () => resolve(null);
+                    img.src = event.target.result;
+                };
+                reader.onerror = () => resolve(null);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function closeFeedbackModal() {
+            pendingImagesData = [];
+            document.getElementById('feedback-modal').classList.add('hidden');
+            popModalHistoryIfActive('feedback-modal');
+        }
+
+        function saveFeedbackAndImage() {
+            if (!pendingImagesData.length || !activePlantId) return;
             const plant = plants.find(p => p.id === activePlantId);
             if (!plant) return;
-            const rh = document.getElementById('curing-rh').value;
-            const note = document.getElementById('curing-note').value.trim();
-            const dateVal = document.getElementById('curing-date').value || getTodayStr();
-            if (!rh && !note) { showAppToast("Enter Jar Humidity or a note."); return; }
-            if (!plant.curingLogs) plant.curingLogs = [];
-            const entry = { date: buildTimestampForDate(dateVal), rh, note };
-            if (editingCuringIndex !== null && plant.curingLogs[editingCuringIndex]) plant.curingLogs[editingCuringIndex] = entry;
-            else plant.curingLogs.unshift(entry);
-            savePlantToDB(plant); closeCuringModal(); renderDetail();
+            const comment = document.getElementById('comment-input').value.trim();
+            if (!plant.stages[activeStageKey]) plant.stages[activeStageKey] = [];
+            const nowIso = new Date().toISOString();
+            pendingImagesData.forEach(imgData => plant.stages[activeStageKey].push({ image: imgData, comment, date: nowIso }));
+            savePlantToDB(plant); closeFeedbackModal(); renderDetail();
         }
 
-        function renderCuringLogs() {
+        async function deleteImage(stageKey, index) {
+            const ok = await showConfirmModal({
+                title: 'Delete Photo',
+                message: 'Are you sure you want to delete this photo permanently?',
+                confirmText: 'Delete'
+            });
+            if (!ok) return;
             const plant = plants.find(p => p.id === activePlantId);
-            const container = document.getElementById('curing-container');
-            if (!plant.curingLogs || plant.curingLogs.length === 0) {
-                container.innerHTML = `<div class="py-3 text-center text-xs text-slate-500 italic">No curing logs added yet.</div>`;
-                return;
-            }
-            container.innerHTML = plant.curingLogs.map((log, index) => {
-                const rhVal = parseFloat(log.rh);
-                const rhStatusClass = isNaN(rhVal) ? 'text-emerald-400' : (rhVal > 65 ? 'text-amber-400' : (rhVal < 55 ? 'text-blue-400' : 'text-emerald-400'));
-                return `
-                    <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-3 flex justify-between items-center text-xs">
-                        <div class="space-y-1">
-                            <div class="flex items-center space-x-2">
-                                <span class="text-slate-500 font-medium">${formatDate(log.date)}</span>
-                                ${log.rh ? `<span class="bg-[#12151f] px-2 py-0.5 rounded text-slate-300 border border-[#1e2336] font-semibold">RH: <strong class="${rhStatusClass}">${escapeHtml(log.rh)}%</strong></span>` : ''}
-                            </div>
-                            ${log.note ? `<p class="text-slate-300 flex items-center gap-1">${svgIcon('comment')} ${escapeHtml(log.note)}</p>` : ''}
-                        </div>
-                        <div class="flex items-center gap-2 ml-2">
-                            <button onclick="openCuringModal(${index})" class="text-slate-400 hover:text-emerald-400 text-xs" title="Edit Log">${svgIcon('edit')}</button>
-                            <button onclick="deleteCuringLog(${index})" class="text-red-400 hover:text-red-300 text-xs" title="Delete Log">✕</button>
-                        </div>
-                    </div>
-                `;
-            }).join('');
+            if (plant?.stages?.[stageKey]) { plant.stages[stageKey].splice(index, 1); savePlantToDB(plant); renderDetail(); }
         }
 
-        function deleteCuringLog(index) {
-            const plant = plants.find(p => p.id === activePlantId);
-            if (!plant?.curingLogs) return;
-            plant.curingLogs.splice(index, 1); savePlantToDB(plant); renderDetail();
-        }
-
-        /* --- Single Plant Metrics --- */
-        function toggleExtraMetricPlant(id) {
-            const strId = String(id);
-            if (extraMetricSelectedPlantIds.has(strId)) extraMetricSelectedPlantIds.delete(strId);
-            else extraMetricSelectedPlantIds.add(strId);
-            renderExtraMetricPlantSelector();
-        }
-
-        function renderExtraMetricPlantSelector() {
-            const box = document.getElementById('metric-extra-plants-box');
-            const listEl = document.getElementById('metric-extra-plants-list');
-            if (!box || !listEl) return;
-            if (editingMetricIndex !== null) { box.classList.add('hidden'); return; }
-            const otherActivePlants = plants.filter(p => !p.harvestedDate && p.id !== activePlantId);
-            if (otherActivePlants.length === 0) { box.classList.add('hidden'); return; }
-            box.classList.remove('hidden');
-            listEl.innerHTML = otherActivePlants.map(p => {
-                const selected = extraMetricSelectedPlantIds.has(p.id);
-                const cls = selected ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 font-bold' : 'bg-[#090a0f] text-slate-400 border-[#1e2336] hover:text-slate-200';
-                return `<button type="button" onclick="toggleExtraMetricPlant('${p.id}')" class="border px-2.5 py-1 rounded-lg text-xs transition flex items-center gap-1 ${cls}"><span>${selected ? '✓' : '+'}</span><span class="truncate max-w-[140px]">${escapeHtml(p.strain)}</span></button>`;
-            }).join('');
-        }
-
+        /* --- Single Plant Metrics Modal --- */
         function openMetricsModal(editIndex = null) {
             const plant = plants.find(p => p.id === activePlantId);
+            if (!plant) return;
             editingMetricIndex = editIndex;
-            extraMetricSelectedPlantIds = new Set();
             const titleEl = document.getElementById('metrics-modal-title');
-            const btnEl = document.getElementById('btn-save-metric');
-            if (editIndex !== null && plant?.metrics?.[editIndex]) {
-                const entry = plant.metrics[editIndex];
-                titleEl.textContent = 'Edit Metric'; btnEl.textContent = 'Update Metric';
-                document.getElementById('metric-ph').value = entry.ph || '';
-                document.getElementById('metric-ec').value = entry.ec || '';
-                document.getElementById('metric-dosage').value = entry.dosage || '';
-                document.getElementById('metric-temp').value = entry.temp || '';
-                document.getElementById('metric-rh').value = entry.rh || '';
-                document.getElementById('metric-water-temp').value = entry.waterTemp || '';
-                document.getElementById('metric-runoff-ph').value = entry.runoffPh || '';
-                document.getElementById('metric-runoff-ec').value = entry.runoffEc || '';
-                document.getElementById('metric-note').value = entry.note || '';
-                document.getElementById('metric-date').value = extractLocalDateStr(entry.date) || getTodayStr();
+            const saveBtn = document.getElementById('btn-save-metric');
+            const extraBox = document.getElementById('metric-extra-plants-box');
+            extraMetricSelectedPlantIds = new Set();
+
+            if (editIndex !== null && plant.metrics?.[editIndex]) {
+                const m = plant.metrics[editIndex];
+                titleEl.textContent = 'Edit Metric Log'; saveBtn.textContent = 'Update Metric'; extraBox.classList.add('hidden');
+                document.getElementById('metric-ph').value = m.ph || ''; document.getElementById('metric-ec').value = m.ec || '';
+                document.getElementById('metric-dosage').value = m.dosage || ''; document.getElementById('metric-temp').value = m.temp || '';
+                document.getElementById('metric-rh').value = m.rh || ''; document.getElementById('metric-water-temp').value = m.waterTemp || '';
+                document.getElementById('metric-runoff-ph').value = m.runoffPh || ''; document.getElementById('metric-runoff-ec').value = m.runoffEc || '';
+                document.getElementById('metric-note').value = m.note || ''; document.getElementById('metric-date').value = extractLocalDateStr(m.date) || getTodayStr();
             } else {
-                titleEl.textContent = 'Add Environment / Nutrient Metric'; btnEl.textContent = 'Save Metric';
+                titleEl.textContent = 'Add Environment / Nutrient Metric'; saveBtn.textContent = 'Save Metric';
                 ['metric-ph', 'metric-ec', 'metric-dosage', 'metric-temp', 'metric-rh', 'metric-water-temp', 'metric-runoff-ph', 'metric-runoff-ec', 'metric-note'].forEach(id => { document.getElementById(id).value = ''; });
                 document.getElementById('metric-date').value = getTodayStr();
+                const otherActive = plants.filter(p => !p.harvestedDate && p.id !== activePlantId);
+                if (otherActive.length > 0) { extraBox.classList.remove('hidden'); renderExtraMetricPlants(); } else extraBox.classList.add('hidden');
             }
-            renderFeedPresets('single'); renderExtraMetricPlantSelector(); updateLiveVPDPreview();
+            renderFeedPresets('single'); updateLiveVPDPreview();
             document.getElementById('metrics-modal').classList.remove('hidden');
             pushModalHistory('metrics-modal');
+        }
+
+        function toggleExtraMetricPlant(id) {
+            const s = String(id);
+            if (extraMetricSelectedPlantIds.has(s)) extraMetricSelectedPlantIds.delete(s); else extraMetricSelectedPlantIds.add(s);
+            renderExtraMetricPlants();
+        }
+
+        function renderExtraMetricPlants() {
+            const otherActive = plants.filter(p => !p.harvestedDate && p.id !== activePlantId);
+            document.getElementById('metric-extra-plants-list').innerHTML = otherActive.map(p => {
+                const selected = extraMetricSelectedPlantIds.has(p.id);
+                const cls = selected ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 font-bold' : 'bg-[#090a0f] text-slate-400 border-[#1e2336] hover:text-slate-200';
+                return `<button type="button" onclick="toggleExtraMetricPlant('${p.id}')" class="border px-2.5 py-1 rounded-lg text-xs transition">${selected ? '✓ ' : '+ '}${escapeHtml(p.strain)}</button>`;
+            }).join('');
         }
 
         function closeMetricsModal() { editingMetricIndex = null; document.getElementById('metrics-modal').classList.add('hidden'); popModalHistoryIfActive('metrics-modal'); }
 
         function saveMetric() {
-            const plant = plants.find(p => p.id === activePlantId);
-            if (!plant) return;
             const ph = document.getElementById('metric-ph').value;
             const ec = document.getElementById('metric-ec').value;
             const dosage = document.getElementById('metric-dosage').value.trim();
@@ -4167,16 +4184,20 @@
             const runoffEc = document.getElementById('metric-runoff-ec').value;
             const note = document.getElementById('metric-note').value.trim();
             const dateVal = document.getElementById('metric-date').value || getTodayStr();
-            if (!ph && !ec && !dosage && !temp && !rh && !waterTemp && !runoffPh && !runoffEc && !note) { showAppToast("Enter at least one measurement or note."); return; }
+            if (!ph && !ec && !dosage && !temp && !rh && !waterTemp && !runoffPh && !runoffEc && !note) return;
+
+            const plant = plants.find(p => p.id === activePlantId);
+            if (!plant) return;
             if (!plant.metrics) plant.metrics = [];
             const vpdInfo = calculateVPD(temp, rh);
             const entry = { date: buildTimestampForDate(dateVal), ph, ec, dosage, temp, rh, waterTemp, runoffPh, runoffEc, vpd: vpdInfo ? vpdInfo.val : '', note };
+
             if (editingMetricIndex !== null && plant.metrics[editingMetricIndex]) plant.metrics[editingMetricIndex] = entry;
             else {
                 plant.metrics.unshift(entry);
                 extraMetricSelectedPlantIds.forEach(otherId => {
-                    const otherPlant = plants.find(p => p.id === otherId);
-                    if (otherPlant) { if (!otherPlant.metrics) otherPlant.metrics = []; otherPlant.metrics.unshift({ ...entry }); savePlantToDB(otherPlant); }
+                    const other = plants.find(p => p.id === otherId);
+                    if (other) { if (!other.metrics) other.metrics = []; other.metrics.unshift({ ...entry }); savePlantToDB(other); }
                 });
             }
             savePlantToDB(plant); closeMetricsModal(); renderDetail();
@@ -4185,33 +4206,33 @@
         function renderMetrics() {
             const plant = plants.find(p => p.id === activePlantId);
             const container = document.getElementById('metrics-container');
-            if (!plant.metrics || plant.metrics.length === 0) {
-                container.innerHTML = `<div class="py-4 text-center text-xs text-slate-500 italic">No measurements logged yet.</div>`;
-                return;
-            }
+            if (!plant?.metrics?.length) { container.innerHTML = `<div class="py-4 text-center text-xs text-slate-500 italic">No measurements logged yet.</div>`; return; }
             container.innerHTML = plant.metrics.map((m, index) => {
-                const vpdCalc = (m.temp && m.rh) ? calculateVPD(m.temp, m.rh) : null;
-                const vpdVal = m.vpd || (vpdCalc ? vpdCalc.val : '');
-                const vpdColor = vpdCalc ? vpdCalc.color : 'text-emerald-400';
+                const vpdCalc = calculateVPD(m.temp, m.rh);
+                const ageTag = getPhotoAgeBadgeText(plant, m.date);
+                const hasRunoff = m.runoffPh || m.runoffEc;
                 return `
-                    <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-3 flex justify-between items-center text-xs">
+                    <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-3 flex justify-between items-start text-xs gap-2">
                         <div class="space-y-1.5 min-w-0 flex-1">
-                            <div class="flex flex-wrap items-center gap-1.5">
+                            <div class="flex items-center gap-2">
                                 <span class="text-slate-500 font-medium">${formatDate(m.date)}</span>
-                                ${m.ph ? `<span class="bg-[#12151f] px-2 py-0.5 rounded text-slate-300 border border-[#1e2336]">pH: <strong class="text-white">${escapeHtml(m.ph)}</strong></span>` : ''}
-                                ${m.ec ? `<span class="bg-[#12151f] px-2 py-0.5 rounded text-slate-300 border border-[#1e2336]">EC: <strong class="text-white">${escapeHtml(m.ec)}</strong></span>` : ''}
-                                ${m.dosage ? `<span class="bg-[#12151f] px-2 py-0.5 rounded text-emerald-400 border border-[#1e2336] font-semibold inline-flex items-center gap-1">${svgIcon('flask')} ${escapeHtml(m.dosage)}</span>` : ''}
-                                ${m.waterTemp ? `<span class="bg-[#12151f] px-2 py-0.5 rounded text-cyan-300 border border-[#1e2336] inline-flex items-center gap-1">${svgIcon('water')} <strong class="text-white">${escapeHtml(m.waterTemp)}°C</strong></span>` : ''}
-                                ${m.temp ? `<span class="bg-[#12151f] px-2 py-0.5 rounded text-slate-300 border border-[#1e2336] inline-flex items-center gap-1">${svgIcon('temp')} <strong class="text-white">${escapeHtml(m.temp)}°C</strong></span>` : ''}
-                                ${m.rh ? `<span class="bg-[#12151f] px-2 py-0.5 rounded text-slate-300 border border-[#1e2336]">RH: <strong class="text-white">${escapeHtml(m.rh)}%</strong></span>` : ''}
-                                ${vpdVal ? `<span class="bg-[#12151f] px-2 py-0.5 rounded ${vpdColor} border border-[#1e2336] font-bold">VPD: ${escapeHtml(vpdVal)} kPa</span>` : ''}
-                                ${(m.runoffPh || m.runoffEc) ? `<span class="bg-blue-500/10 px-2 py-0.5 rounded text-blue-300 border border-blue-500/20 font-semibold">Runoff: ${m.runoffPh ? `pH ${escapeHtml(m.runoffPh)}` : ''}${m.runoffPh && m.runoffEc ? ' / ' : ''}${m.runoffEc ? `EC ${escapeHtml(m.runoffEc)}` : ''}</span>` : ''}
+                                ${ageTag ? `<span class="bg-[#12151f] text-slate-300 border border-[#1e2336] px-1.5 py-0.5 rounded text-xs font-bold">${ageTag}</span>` : ''}
                             </div>
-                            ${m.note ? `<p class="text-slate-300 flex items-center gap-1">${svgIcon('comment')} ${escapeHtml(m.note)}</p>` : ''}
+                            <div class="flex flex-wrap gap-1.5">
+                                ${m.ph ? `<span class="bg-[#12151f] border border-[#1e2336] px-2 py-0.5 rounded text-slate-300">pH: <strong class="text-white">${escapeHtml(m.ph)}</strong></span>` : ''}
+                                ${m.ec ? `<span class="bg-[#12151f] border border-[#1e2336] px-2 py-0.5 rounded text-slate-300">EC: <strong class="text-white">${escapeHtml(m.ec)}</strong></span>` : ''}
+                                ${m.dosage ? `<span class="bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded text-emerald-300 font-semibold">${escapeHtml(m.dosage)}</span>` : ''}
+                                ${m.waterTemp ? `<span class="bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded text-cyan-300 inline-flex items-center gap-1">${svgIcon('water')} <strong class="text-white">${escapeHtml(m.waterTemp)}°C</strong></span>` : ''}
+                                ${m.temp ? `<span class="bg-[#12151f] border border-[#1e2336] px-2 py-0.5 rounded text-slate-300 inline-flex items-center gap-1">${svgIcon('temp')} <strong class="text-white">${escapeHtml(m.temp)}°C</strong></span>` : ''}
+                                ${m.rh ? `<span class="bg-[#12151f] border border-[#1e2336] px-2 py-0.5 rounded text-slate-300">RH: <strong class="text-white">${escapeHtml(m.rh)}%</strong></span>` : ''}
+                                ${vpdCalc ? `<span class="bg-[#12151f] border border-[#1e2336] px-2 py-0.5 rounded ${vpdCalc.color} font-bold">VPD ${escapeHtml(vpdCalc.val)} kPa</span>` : ''}
+                            </div>
+                            ${hasRunoff ? `<div class="flex flex-wrap gap-1.5 text-xs"><span class="text-slate-500 font-semibold self-center">Runoff:</span>${m.runoffPh ? `<span class="bg-[#12151f] border border-[#1e2336] px-1.5 py-0.5 rounded text-slate-300">pH <strong class="text-white">${escapeHtml(m.runoffPh)}</strong></span>` : ''}${m.runoffEc ? `<span class="bg-[#12151f] border border-[#1e2336] px-1.5 py-0.5 rounded text-slate-300">EC <strong class="text-white">${escapeHtml(m.runoffEc)}</strong></span>` : ''}</div>` : ''}
+                            ${m.note ? `<p class="text-slate-300 mt-1 flex items-center gap-1">${svgIcon('comment')} ${escapeHtml(m.note)}</p>` : ''}
                         </div>
-                        <div class="flex items-center gap-2 ml-2 shrink-0">
-                            <button onclick="openMetricsModal(${index})" class="text-slate-400 hover:text-emerald-400 text-xs" title="Edit Metric">${svgIcon('edit')}</button>
-                            <button onclick="deleteMetric(${index})" class="text-red-400 hover:text-red-300 text-xs" title="Delete Metric">✕</button>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button onclick="openMetricsModal(${index})" class="text-slate-400 hover:text-emerald-400 text-xs" title="Edit">${svgIcon('edit')}</button>
+                            <button onclick="deleteMetric(${index})" class="text-red-400 hover:text-red-300 text-xs" title="Delete">✕</button>
                         </div>
                     </div>
                 `;
@@ -4220,113 +4241,73 @@
 
         function deleteMetric(index) {
             const plant = plants.find(p => p.id === activePlantId);
-            if (!plant?.metrics) return;
-            plant.metrics.splice(index, 1); savePlantToDB(plant); renderDetail();
+            if (plant?.metrics) { plant.metrics.splice(index, 1); savePlantToDB(plant); renderDetail(); }
         }
 
-        function setUploadStage(stageKey) {
-            activeStageKey = stageKey;
-            const selector = document.getElementById('upload-stage-selector');
-            if (!selector) return;
-            selector.innerHTML = stageKeys.map(sk => {
-                const cls = activeStageKey === sk
-                    ? 'bg-emerald-600/25 text-emerald-300 border-emerald-500/50 font-bold'
-                    : 'bg-[#090a0f] text-slate-400 border-[#1e2336] hover:text-slate-200 font-semibold';
-                return `<button type="button" onclick="setUploadStage('${sk}')" class="border py-2 px-2.5 rounded-xl text-xs transition ${cls}">${shortCategories[sk]}</button>`;
-            }).join('');
-        }
-
-        function openSourceModal(preferredStage = null) {
+        /* --- Curing Logs Modal --- */
+        function openCuringModal(editIndex = null) {
             const plant = plants.find(p => p.id === activePlantId);
-            let defaultStage = preferredStage;
-            if (!defaultStage) {
-                if (currentCategory && currentCategory !== 'all') defaultStage = currentCategory;
-                else if (plant?.harvestedDate) defaultStage = 'cured';
-                else if (plant?.sproutedDate) defaultStage = calculateDayNumber(plant.sproutedDate) > 28 ? 'flower' : 'veg';
-                else defaultStage = 'veg';
+            if (!plant) return;
+            editingCuringIndex = editIndex;
+            const titleEl = document.getElementById('curing-modal-title');
+            const saveBtn = document.getElementById('btn-save-curing');
+            if (editIndex !== null && plant.curingLogs?.[editIndex]) {
+                const log = plant.curingLogs[editIndex];
+                titleEl.textContent = 'Edit Curing Log'; saveBtn.textContent = 'Update';
+                document.getElementById('curing-date').value = extractLocalDateStr(log.date) || getTodayStr();
+                document.getElementById('curing-rh').value = log.rh || ''; document.getElementById('curing-note').value = log.note || '';
+            } else {
+                titleEl.textContent = 'New Curing Log'; saveBtn.textContent = 'Save';
+                document.getElementById('curing-date').value = getTodayStr();
+                document.getElementById('curing-rh').value = ''; document.getElementById('curing-note').value = '';
             }
-            setUploadStage(defaultStage);
-            document.getElementById('source-modal').classList.remove('hidden');
-            pushModalHistory('source-modal');
+            document.getElementById('curing-modal').classList.remove('hidden');
+            pushModalHistory('curing-modal');
         }
 
-        function closeSourceModal() { document.getElementById('source-modal').classList.add('hidden'); popModalHistoryIfActive('source-modal'); }
+        function closeCuringModal() { editingCuringIndex = null; document.getElementById('curing-modal').classList.add('hidden'); popModalHistoryIfActive('curing-modal'); }
 
-        function triggerFileCapture(mode) {
-            const el = document.getElementById(mode === 'camera' ? 'hidden-camera-input' : 'hidden-file-input');
-            el.value = ''; el.click();
-        }
-
-        function readAndResizeImage(file) {
-            return new Promise((resolve) => {
-                const reader = new FileReader();
-                reader.onload = function (ev) {
-                    const img = new Image();
-                    img.onload = function () {
-                        const canvas = document.createElement('canvas');
-                        const max_size = 850;
-                        let width = img.width, height = img.height;
-                        if (width > height && width > max_size) { height *= max_size / width; width = max_size; }
-                        else if (height > max_size) { width *= max_size / height; height = max_size; }
-                        canvas.width = width; canvas.height = height;
-                        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-                        resolve(canvas.toDataURL('image/jpeg', 0.78));
-                    };
-                    img.onerror = () => resolve(null);
-                    img.src = ev.target.result;
-                };
-                reader.onerror = () => resolve(null);
-                reader.readAsDataURL(file);
-            });
-        }
-
-        async function handleImageSelected(e) {
-            const files = Array.from(e.target.files || []);
-            if (files.length === 0) return;
-            const resizedImages = await Promise.all(files.map(readAndResizeImage));
-            pendingImagesData = resizedImages.filter(Boolean);
-            if (pendingImagesData.length === 0) return;
-
-            document.getElementById('source-modal').classList.add('hidden');
-            document.getElementById('feedback-preview-img').src = pendingImagesData[0];
-            document.getElementById('comment-input').value = '';
-            const countBadge = document.getElementById('feedback-count-badge');
-            if (pendingImagesData.length > 1) { countBadge.textContent = `${pendingImagesData.length} photos`; countBadge.classList.remove('hidden'); }
-            else countBadge.classList.add('hidden');
-
-            document.getElementById('feedback-modal').classList.remove('hidden');
-            try {
-                if (history.state?.modal === 'source-modal') history.replaceState({ ...history.state, modal: 'feedback-modal' }, '', window.location.hash);
-                else pushModalHistory('feedback-modal');
-            } catch (_) {}
-        }
-
-        function closeFeedbackModal() { pendingImagesData = []; document.getElementById('feedback-modal').classList.add('hidden'); popModalHistoryIfActive('feedback-modal'); }
-
-        function saveFeedbackAndImage() {
-            if (pendingImagesData.length === 0) return;
-            const comment = document.getElementById('comment-input').value.trim();
+        function saveCuringLog() {
+            const date = document.getElementById('curing-date').value;
+            const rh = document.getElementById('curing-rh').value;
+            const note = document.getElementById('curing-note').value.trim();
+            if (!rh && !note) return;
             const plant = plants.find(p => p.id === activePlantId);
-            if (!plant.stages[activeStageKey]) plant.stages[activeStageKey] = [];
-            const nowIso = new Date().toISOString();
-            pendingImagesData.forEach(imgData => plant.stages[activeStageKey].push({ image: imgData, comment, date: nowIso }));
-            savePlantToDB(plant); closeFeedbackModal(); renderDetail();
+            if (!plant) return;
+            if (!plant.curingLogs) plant.curingLogs = [];
+            const entry = { date: date || getTodayStr(), rh, note };
+            if (editingCuringIndex !== null && plant.curingLogs[editingCuringIndex]) plant.curingLogs[editingCuringIndex] = entry;
+            else plant.curingLogs.unshift(entry);
+            savePlantToDB(plant); closeCuringModal(); renderDetail();
         }
 
-        async function deleteImage(stageKey, index) {
+        function renderCuringLogs() {
             const plant = plants.find(p => p.id === activePlantId);
-            if (!plant?.stages?.[stageKey]?.[index]) return;
-            const confirmed = await showConfirmModal({
-                title: 'Delete Photo',
-                message: 'Are you sure you want to remove this photo?',
-                confirmText: 'Delete'
-            });
-            if (!confirmed) return;
-            plant.stages[stageKey].splice(index, 1);
-            savePlantToDB(plant);
-            renderDetail();
+            const container = document.getElementById('curing-container');
+            if (!plant?.curingLogs?.length) { container.innerHTML = `<div class="py-4 text-center text-xs text-slate-500 italic">No curing logs recorded yet.</div>`; return; }
+            container.innerHTML = plant.curingLogs.map((log, index) => `
+                <div class="bg-[#090a0f] border border-[#1e2336] rounded-xl p-3 flex justify-between items-start text-xs gap-2">
+                    <div>
+                        <span class="text-slate-500 block font-medium">${formatDate(log.date)}</span>
+                        <div class="mt-1 flex items-center space-x-2">
+                            ${log.rh ? `<span class="bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-bold">${escapeHtml(log.rh)}% RH</span>` : ''}
+                            ${log.note ? `<span class="text-slate-300">${escapeHtml(log.note)}</span>` : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="openCuringModal(${index})" class="text-slate-400 hover:text-emerald-400 text-xs" title="Edit">${svgIcon('edit')}</button>
+                        <button onclick="deleteCuringLog(${index})" class="text-red-400 hover:text-red-300 text-xs" title="Delete">✕</button>
+                    </div>
+                </div>
+            `).join('');
         }
 
+        function deleteCuringLog(index) {
+            const plant = plants.find(p => p.id === activePlantId);
+            if (plant?.curingLogs) { plant.curingLogs.splice(index, 1); savePlantToDB(plant); renderDetail(); }
+        }
+
+        /* --- Edit / Delete Plant --- */
         function openEditModal() {
             const plant = plants.find(p => p.id === activePlantId);
             if (!plant) return;
@@ -4343,130 +4324,142 @@
         function closeEditModal() { document.getElementById('edit-modal').classList.add('hidden'); popModalHistoryIfActive('edit-modal'); }
 
         function saveEditedPlant() {
-            const newStrain = document.getElementById('edit-strain-input').value.trim();
-            const newDate = document.getElementById('edit-date-input').value;
-            if (!newStrain || !newDate) return;
+            const strain = document.getElementById('edit-strain-input').value.trim();
+            const breeder = document.getElementById('edit-breeder-input').value.trim();
+            const genetics = document.getElementById('edit-genetics-input').value.trim();
+            const type = document.getElementById('edit-type-input').value;
+            const date = document.getElementById('edit-date-input').value;
+            const sproutedDate = document.getElementById('edit-sprouted-input').value || null;
+            if (!strain || !date) return;
             const plant = plants.find(p => p.id === activePlantId);
-            if (!plant) return;
-            plant.strain = newStrain;
-            plant.breeder = document.getElementById('edit-breeder-input').value.trim();
-            plant.genetics = document.getElementById('edit-genetics-input').value.trim();
-            plant.type = document.getElementById('edit-type-input').value;
-            plant.date = newDate;
-            plant.sproutedDate = document.getElementById('edit-sprouted-input').value || null;
-            savePlantToDB(plant); closeEditModal(); renderDetail();
+            if (plant) {
+                plant.strain = strain; plant.breeder = breeder; plant.genetics = genetics; plant.type = type; plant.date = date; plant.sproutedDate = sproutedDate;
+                savePlantToDB(plant); closeEditModal(); renderDetail();
+            }
         }
 
         async function confirmDeletePlant() {
             const plant = plants.find(p => p.id === activePlantId);
-            const confirmed = await showConfirmModal({
+            if (!plant) return;
+            const ok = await showConfirmModal({
                 title: 'Delete Plant',
-                message: `Are you sure you want to permanently delete "${plant ? plant.strain : 'this plant'}" and all its photos and logs?`,
+                message: `Delete "${plant.strain}" and all its photos & logs permanently?`,
                 confirmText: 'Delete'
             });
-            if (!confirmed) return;
-            const deletedId = activePlantId;
-            plants = plants.filter(p => p.id !== deletedId);
-            deletePlantFromDB(deletedId); goHome();
+            if (ok) {
+                const deletedId = activePlantId;
+                plants = plants.filter(p => p.id !== deletedId);
+                deletePlantFromDB(deletedId); goHome();
+            }
         }
 
-        /* --- Lightbox + Prev/Next + Swipe + Pinch/Pan/Double-Tap Zoom --- */
+        /* --- Lightbox Viewer (Prev/Next + Swipe + Pinch Zoom) --- */
         let lbScale = 1, lbTx = 0, lbTy = 0;
+        let lbIsPanning = false, lbPanStartX = 0, lbPanStartY = 0;
+        let lbPinchStartDist = 0, lbPinchStartScale = 1;
+        let lbLastTapTime = 0, lbSwipeStartX = 0, lbSwipeStartY = 0;
 
-        function applyLightboxTransform(animate = false) {
+        function applyLightboxTransform() {
             const img = document.getElementById('lightbox-img');
-            const vp = document.getElementById('lightbox-viewport');
             const badge = document.getElementById('lightbox-zoom-badge');
+            const viewport = document.getElementById('lightbox-viewport');
             if (!img) return;
-            if (lbScale <= 1.01) { lbScale = 1; lbTx = 0; lbTy = 0; }
-            img.style.transition = animate ? 'transform 0.18s ease-out' : 'none';
+            if (lbScale <= 1.01) { lbScale = 1; lbTx = 0; lbTy = 0; if (viewport) { viewport.classList.remove('cursor-grabbing', 'cursor-grab'); viewport.classList.add('cursor-zoom-in'); } }
+            else {
+                const maxTx = ((viewport?.clientWidth || window.innerWidth) * (lbScale - 1)) / 2 + 120;
+                const maxTy = ((viewport?.clientHeight || window.innerHeight * 0.72) * (lbScale - 1)) / 2 + 120;
+                lbTx = Math.max(-maxTx, Math.min(maxTx, lbTx));
+                lbTy = Math.max(-maxTy, Math.min(maxTy, lbTy));
+                if (viewport) { viewport.classList.remove('cursor-zoom-in'); viewport.classList.add(lbIsPanning ? 'cursor-grabbing' : 'cursor-grab'); }
+            }
             img.style.transform = `translate3d(${lbTx}px, ${lbTy}px, 0) scale(${lbScale})`;
-            if (vp) { vp.classList.toggle('cursor-zoom-in', lbScale === 1); vp.classList.toggle('cursor-grab', lbScale > 1); }
             if (badge) badge.textContent = `${lbScale.toFixed(1)}x`;
         }
 
-        function resetLightboxZoom(animate = true) { lbScale = 1; lbTx = 0; lbTy = 0; applyLightboxTransform(animate); }
-        function zoomLightboxBy(delta) { lbScale = Math.min(5, Math.max(1, Math.round((lbScale + delta) * 10) / 10)); applyLightboxTransform(true); }
+        function resetLightboxZoom() { lbScale = 1; lbTx = 0; lbTy = 0; lbIsPanning = false; applyLightboxTransform(); }
+        function zoomLightboxBy(delta) { lbScale = Math.min(6, Math.max(1, Math.round((lbScale + delta) * 10) / 10)); applyLightboxTransform(); }
 
-        function stepLightbox(dir) {
-            if (!lightboxList || lightboxList.length <= 1) return;
-            lightboxPos = (lightboxPos + dir + lightboxList.length) % lightboxList.length;
+        function updateLightboxNavButtons() {
+            const prev = document.getElementById('lb-prev-btn');
+            const next = document.getElementById('lb-next-btn');
+            const show = lightboxList.length > 1 && lightboxStageKey !== null;
+            if (prev) prev.classList.toggle('hidden', !show || lightboxPos <= 0);
+            if (next) next.classList.toggle('hidden', !show || lightboxPos >= lightboxList.length - 1);
+        }
+
+        function stepLightbox(delta) {
+            if (!lightboxList.length) return;
+            const nextPos = lightboxPos + delta;
+            if (nextPos < 0 || nextPos >= lightboxList.length) return;
+            lightboxPos = nextPos;
             const target = lightboxList[lightboxPos];
             openLightbox(target.stageKey, target.index, true);
         }
 
-        (function initLightboxGestures() {
-            const vp = document.getElementById('lightbox-viewport');
-            if (!vp) return;
-            let mode = null, startX = 0, startY = 0, startTx = 0, startTy = 0;
-            let startDist = 0, startScale = 1, lastTap = 0, swipeStartX = 0;
-            const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+        function initLightboxZoomListeners() {
+            const viewport = document.getElementById('lightbox-viewport');
+            if (!viewport || viewport.dataset.zoomInit) return;
+            viewport.dataset.zoomInit = '1';
 
-            vp.addEventListener('touchstart', (e) => {
-                if (e.touches.length === 2) {
-                    e.preventDefault(); mode = 'pinch'; startDist = dist(e.touches[0], e.touches[1]); startScale = lbScale; startTx = lbTx; startTy = lbTy;
-                } else if (e.touches.length === 1) {
-                    swipeStartX = e.touches[0].clientX;
-                    const now = Date.now();
-                    if (now - lastTap < 280) {
-                        e.preventDefault(); lastTap = 0;
-                        if (lbScale > 1) resetLightboxZoom(true);
-                        else {
-                            const rect = vp.getBoundingClientRect();
-                            lbScale = 2.5;
-                            lbTx = (rect.left + rect.width / 2 - e.touches[0].clientX) * 1.2;
-                            lbTy = (rect.top + rect.height / 2 - e.touches[0].clientY) * 1.2;
-                            applyLightboxTransform(true);
-                        }
-                        return;
-                    }
-                    lastTap = now;
-                    if (lbScale > 1) { mode = 'pan'; startX = e.touches[0].clientX; startY = e.touches[0].clientY; startTx = lbTx; startTy = lbTy; }
-                    else mode = 'swipe';
-                }
+            viewport.addEventListener('wheel', (e) => {
+                if (document.getElementById('lightbox-modal').classList.contains('hidden')) return;
+                e.preventDefault(); zoomLightboxBy(e.deltaY < 0 ? 0.35 : -0.35);
             }, { passive: false });
 
-            vp.addEventListener('touchmove', (e) => {
-                if (mode === 'pinch' && e.touches.length === 2) {
-                    e.preventDefault(); lbScale = Math.min(5, Math.max(1, startScale * (dist(e.touches[0], e.touches[1]) / startDist))); applyLightboxTransform(false);
-                } else if (mode === 'pan' && e.touches.length === 1 && lbScale > 1) {
-                    e.preventDefault(); lbTx = startTx + (e.touches[0].clientX - startX); lbTy = startTy + (e.touches[0].clientY - startY); applyLightboxTransform(false);
-                }
-            }, { passive: false });
-
-            vp.addEventListener('touchend', (e) => {
-                if (mode === 'swipe' && lbScale === 1 && e.changedTouches?.length === 1) {
-                    const dx = e.changedTouches[0].clientX - swipeStartX;
-                    if (Math.abs(dx) > 55) stepLightbox(dx < 0 ? 1 : -1);
-                }
-                mode = null; applyLightboxTransform(true);
+            viewport.addEventListener('dblclick', (e) => {
+                e.stopPropagation();
+                if (lbScale > 1.1) resetLightboxZoom(); else { lbScale = 2.5; applyLightboxTransform(); }
             });
 
-            vp.addEventListener('wheel', (e) => { e.preventDefault(); lbScale = Math.min(5, Math.max(1, lbScale * (e.deltaY < 0 ? 1.25 : 0.8))); applyLightboxTransform(false); }, { passive: false });
-            vp.addEventListener('mousedown', (e) => { if (e.button !== 0 || lbScale <= 1) return; e.preventDefault(); mode = 'pan'; startX = e.clientX; startY = e.clientY; startTx = lbTx; startTy = lbTy; });
-            window.addEventListener('mousemove', (e) => { if (mode !== 'pan') return; lbTx = startTx + (e.clientX - startX); lbTy = startTy + (e.clientY - startY); applyLightboxTransform(false); });
-            window.addEventListener('mouseup', () => { if (mode === 'pan') mode = null; });
-        })();
+            viewport.addEventListener('mousedown', (e) => {
+                if (lbScale <= 1) return;
+                e.preventDefault(); lbIsPanning = true; lbPanStartX = e.clientX - lbTx; lbPanStartY = e.clientY - lbTy; applyLightboxTransform();
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!lbIsPanning) return;
+                lbTx = e.clientX - lbPanStartX; lbTy = e.clientY - lbPanStartY; applyLightboxTransform();
+            });
+            window.addEventListener('mouseup', () => { if (lbIsPanning) { lbIsPanning = false; applyLightboxTransform(); } });
 
-        function openCompareSlotZoom(slotIdx) {
-            const slot = compareSelection?.[slotIdx];
-            if (!slot) return;
-            lightboxStageKey = null; lightboxIndex = null; lightboxList = [];
-            document.getElementById('lb-prev-btn').classList.add('hidden');
-            document.getElementById('lb-next-btn').classList.add('hidden');
-            resetLightboxZoom(false);
-            document.getElementById('lightbox-img').src = slot.image;
-            document.getElementById('btn-lightbox-edit').classList.add('hidden');
-            document.getElementById('lightbox-edit-panel').classList.add('hidden');
-            const metaParts = [slot.strain, shortCategories[slot.stageKey] || slot.stageKey];
-            if (slot.ageBadge) metaParts.push(slot.ageBadge);
-            if (slot.date) metaParts.push(formatDate(slot.date));
-            document.getElementById('lightbox-meta').textContent = metaParts.join(' • ');
-            const commentEl = document.getElementById('lightbox-comment');
-            if (slot.comment) { commentEl.textContent = slot.comment; commentEl.classList.remove('hidden'); }
-            else commentEl.classList.add('hidden');
-            document.getElementById('lightbox-modal').classList.remove('hidden');
-            pushModalHistory('lightbox-modal');
+            viewport.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 2) {
+                    lbIsPanning = false;
+                    lbPinchStartDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                    lbPinchStartScale = lbScale;
+                } else if (e.touches.length === 1) {
+                    const now = Date.now();
+                    if (now - lbLastTapTime < 280) { if (lbScale > 1.1) resetLightboxZoom(); else { lbScale = 2.5; applyLightboxTransform(); } }
+                    lbLastTapTime = now;
+                    lbSwipeStartX = e.touches[0].clientX;
+                    lbSwipeStartY = e.touches[0].clientY;
+                    if (lbScale > 1) { lbIsPanning = true; lbPanStartX = e.touches[0].clientX - lbTx; lbPanStartY = e.touches[0].clientY - lbTy; }
+                }
+            }, { passive: true });
+
+            viewport.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 2 && lbPinchStartDist > 0) {
+                    e.preventDefault();
+                    const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                    lbScale = Math.min(6, Math.max(1, lbPinchStartScale * (dist / lbPinchStartDist)));
+                    applyLightboxTransform();
+                } else if (e.touches.length === 1 && lbIsPanning && lbScale > 1) {
+                    e.preventDefault();
+                    lbTx = e.touches[0].clientX - lbPanStartX; lbTy = e.touches[0].clientY - lbPanStartY;
+                    applyLightboxTransform();
+                }
+            }, { passive: false });
+
+            viewport.addEventListener('touchend', (e) => {
+                if (e.touches.length === 0 && lbScale === 1 && e.changedTouches.length === 1) {
+                    const dx = e.changedTouches[0].clientX - lbSwipeStartX;
+                    const dy = e.changedTouches[0].clientY - lbSwipeStartY;
+                    if (Math.abs(dx) > 55 && Math.abs(dy) < 50) {
+                        stepLightbox(dx < 0 ? 1 : -1);
+                    }
+                }
+                if (e.touches.length < 2) lbPinchStartDist = 0;
+                if (e.touches.length === 0) { lbIsPanning = false; applyLightboxTransform(); }
+            });
         }
 
         function openLightbox(stageKey, index, isStepping = false) {
@@ -4482,40 +4475,43 @@
                 lightboxPos = Math.max(0, lightboxList.findIndex(x => x.stageKey === stageKey && x.index === index));
             }
 
-            const showArrows = lightboxList.length > 1;
-            document.getElementById('lb-prev-btn').classList.toggle('hidden', !showArrows);
-            document.getElementById('lb-next-btn').classList.toggle('hidden', !showArrows);
-
             lightboxStageKey = stageKey; lightboxIndex = index;
-            resetLightboxZoom(false);
-            document.getElementById('btn-lightbox-edit').classList.remove('hidden');
+            resetLightboxZoom(); initLightboxZoomListeners();
             document.getElementById('lightbox-img').src = item.image;
-            document.getElementById('lightbox-edit-panel').classList.add('hidden');
-
-            const metaParts = [shortCategories[stageKey] || stageKey];
             const ageBadge = getPhotoAgeBadgeText(plant, item.date);
-            if (ageBadge) metaParts.push(ageBadge);
-            if (item.date) metaParts.push(formatDate(item.date));
-            if (showArrows) metaParts.push(`${lightboxPos + 1}/${lightboxList.length}`);
-            document.getElementById('lightbox-meta').textContent = metaParts.join(' • ');
-
+            document.getElementById('lightbox-meta').textContent = `${shortCategories[stageKey] || stageKey}${ageBadge ? ' • ' + ageBadge : ''}${item.date ? ' • ' + formatDate(item.date) : ''}${lightboxList.length > 1 ? ` (${lightboxPos + 1}/${lightboxList.length})` : ''}`;
             const commentEl = document.getElementById('lightbox-comment');
-            if (item.comment) { commentEl.textContent = item.comment; commentEl.classList.remove('hidden'); }
-            else commentEl.classList.add('hidden');
+            if (item.comment) { commentEl.innerText = item.comment; commentEl.classList.remove('hidden'); } else commentEl.classList.add('hidden');
+            document.getElementById('btn-lightbox-edit').classList.remove('hidden');
+            document.getElementById('lightbox-edit-panel').classList.add('hidden');
+            updateLightboxNavButtons();
+            document.getElementById('lightbox-modal').classList.remove('hidden');
+            if (!isStepping) pushModalHistory('lightbox-modal');
+        }
 
-            if (!isStepping) {
-                document.getElementById('lightbox-modal').classList.remove('hidden');
-                pushModalHistory('lightbox-modal');
-            }
+        function openCompareSlotZoom(slotIndex) {
+            const slot = compareSelection?.[slotIndex];
+            if (!slot) return;
+            lightboxStageKey = null; lightboxIndex = null; lightboxList = [];
+            resetLightboxZoom(); initLightboxZoomListeners();
+            document.getElementById('lightbox-img').src = slot.image;
+            document.getElementById('lightbox-meta').textContent = `${slotIndex === 0 ? 'A' : 'B'} • ${slot.strain}${slot.ageBadge ? ' • ' + slot.ageBadge : ''}`;
+            const commentEl = document.getElementById('lightbox-comment');
+            if (slot.comment) { commentEl.innerText = slot.comment; commentEl.classList.remove('hidden'); } else commentEl.classList.add('hidden');
+            document.getElementById('btn-lightbox-edit').classList.add('hidden');
+            document.getElementById('lightbox-edit-panel').classList.add('hidden');
+            updateLightboxNavButtons();
+            document.getElementById('lightbox-modal').classList.remove('hidden');
+            pushModalHistory('lightbox-modal');
         }
 
         function toggleLightboxEdit(forceState) {
             const panel = document.getElementById('lightbox-edit-panel');
-            const plant = plants.find(p => p.id === activePlantId);
-            const item = plant?.stages?.[lightboxStageKey]?.[lightboxIndex];
-            if (!panel || !item) return;
-            const shouldOpen = forceState !== undefined ? forceState : panel.classList.contains('hidden');
-            if (shouldOpen) {
+            const shouldShow = forceState !== undefined ? forceState : panel.classList.contains('hidden');
+            if (shouldShow) {
+                const plant = plants.find(p => p.id === activePlantId);
+                const item = plant?.stages?.[lightboxStageKey]?.[lightboxIndex];
+                if (!item) return;
                 document.getElementById('lightbox-edit-stage').value = lightboxStageKey;
                 document.getElementById('lightbox-edit-date').value = extractLocalDateStr(item.date) || getTodayStr();
                 document.getElementById('lightbox-edit-comment').value = item.comment || '';
@@ -4535,206 +4531,155 @@
                 plant.stages[lightboxStageKey].splice(lightboxIndex, 1);
                 if (!plant.stages[newStage]) plant.stages[newStage] = [];
                 plant.stages[newStage].push(item);
-                lightboxStageKey = newStage; lightboxIndex = plant.stages[newStage].length - 1;
+                lightboxStageKey = newStage;
+                lightboxIndex = plant.stages[newStage].length - 1;
             }
-            savePlantToDB(plant); renderDetail(); toggleLightboxEdit(false);
+            savePlantToDB(plant);
+            renderDetail();
+            toggleLightboxEdit(false);
+
+            // Rebuild lightboxList so Prev/Next navigation stays in sync after edits/stage moves
+            lightboxList = [];
+            (currentCategory === 'all' ? stageKeys : [currentCategory]).forEach(sk => {
+                (plant.stages?.[sk] || []).forEach((_, idx) => lightboxList.push({ stageKey: sk, index: idx }));
+            });
+            lightboxPos = Math.max(0, lightboxList.findIndex(x => x.stageKey === lightboxStageKey && x.index === lightboxIndex));
+
             openLightbox(lightboxStageKey, lightboxIndex, true);
         }
 
         function closeLightbox() {
-            resetLightboxZoom(false);
+            resetLightboxZoom();
             document.getElementById('lightbox-modal').classList.add('hidden');
             document.getElementById('lightbox-edit-panel').classList.add('hidden');
             popModalHistoryIfActive('lightbox-modal');
         }
 
-        function setDefaultDate() { const el = document.getElementById('date-input'); if (el) el.value = getTodayStr(); }
-
-        function exportData() {
-            const payload = { version: 3, plants, feedPresets, seedVault };
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(payload));
-            const a = document.createElement('a');
-            a.setAttribute("href", dataStr);
-            a.setAttribute("download", `trichome_tracker_backup_${getTodayStr()}.json`);
-            document.body.appendChild(a); a.click(); a.remove();
-            recordBackupTimestamp();
-            showAppToast('✓ Backup exported', 'success');
-        }
-
-        function importData(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                try {
-                    const rawParsed = JSON.parse(e.target.result);
-                    let importedPlants = [], importedPresets = null, importedSeedVault = null;
-                    if (Array.isArray(rawParsed)) importedPlants = rawParsed;
-                    else if (rawParsed && Array.isArray(rawParsed.plants)) {
-                        importedPlants = rawParsed.plants;
-                        if (Array.isArray(rawParsed.feedPresets)) importedPresets = rawParsed.feedPresets;
-                        if (Array.isArray(rawParsed.seedVault)) importedSeedVault = rawParsed.seedVault;
-                    } else { showAppToast("Invalid backup file format."); return; }
-
-                    const normalized = importedPlants.filter(p => p && p.id).map(normalizePlant);
-                    const mergedMap = new Map(plants.map(p => [p.id, p]));
-                    normalized.forEach(p => mergedMap.set(p.id, p));
-                    plants = Array.from(mergedMap.values());
-                    saveAllPlantsToDB(plants);
-
-                    if (importedPresets) {
-                        const presetMap = new Map(feedPresets.map(pr => [String(pr.id), pr]));
-                        importedPresets.forEach(pr => { if (pr && pr.id) presetMap.set(String(pr.id), pr); });
-                        feedPresets = Array.from(presetMap.values());
-                        persistFeedPresets();
-                    }
-
-                    if (importedSeedVault) {
-                        const seedMap = new Map(seedVault.map(s => [String(s.id), s]));
-                        importedSeedVault.forEach(s => { if (s && s.id) seedMap.set(String(s.id), normalizeSeedEntry(s)); });
-                        seedVault = Array.from(seedMap.values());
-                        saveSeedVaultToStorage();
-                    }
-
-                    recordBackupTimestamp(); markOnboardingComplete();
-                    document.getElementById('onboarding-modal').classList.add('hidden');
-                    hideAllModalsDOM(); renderDashboard();
-                    showDashboardToast(`✓ Restored ${normalized.length} ${normalized.length === 1 ? 'plant' : 'plants'}`);
-                } catch (_) { showAppToast("Error loading backup file."); }
-            };
-            reader.readAsText(file); event.target.value = '';
-        }
-
-        function handleDeepLinkFromHash() {
-            const hash = window.location.hash || '';
-            if (hash.includes('#plant=')) {
-                const targetId = decodeURIComponent(hash.split('#plant=')[1].split('&')[0]);
-                const targetPlant = plants.find(p => p.id === targetId);
-                if (targetPlant) { openDetail(targetPlant.id, true); return true; }
-            }
-            return false;
-        }
-
-        window.addEventListener('hashchange', () => { if (!handleDeepLinkFromHash()) goHome(); });
-
-        /* --- Seed Vault (IndexedDB-backed) --- */
-        function normalizeSeedEntry(s) {
-            return {
-                id: String(s.id || ('sv-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6))),
-                strain: String(s.strain || '').trim(), breeder: String(s.breeder || '').trim(),
-                type: s.type || 'Autoflower', genetics: String(s.genetics || '').trim(),
-                qty: Math.max(0, parseInt(s.qty, 10) || 0), cycle: String(s.cycle || '').trim(),
-                ratio: String(s.ratio || '').trim(), batch: String(s.batch || '').trim(),
-                notes: String(s.notes || '').trim()
-            };
-        }
-
-        function saveSeedVaultToStorage() {
+        /* --- Seed Vault Logic --- */
+        function persistSeedVault() {
             writeMetaToIDB('seedVault', seedVault);
             try { localStorage.setItem(SEED_VAULT_STORAGE_KEY, JSON.stringify(seedVault)); } catch (_) {}
-            updateHeaderVaultBadge();
             incrementUnsavedChanges();
         }
 
-        function updateHeaderVaultBadge() {
+        function updateVaultHeaderBadge() {
+            const totalSeeds = seedVault.reduce((sum, s) => sum + (parseInt(s.qty, 10) || 0), 0);
             const badge = document.getElementById('header-vault-count');
-            if (badge) badge.textContent = seedVault.reduce((sum, s) => sum + (parseInt(s.qty, 10) || 0), 0);
+            if (badge) badge.textContent = String(totalSeeds);
         }
 
-        function openSeedVaultView() {
-            activePlantId = null; hideAllModalsDOM();
+        function openSeedVaultView(fromPopState = false) {
+            hideAllModalsDOM();
             document.getElementById('view-dashboard').classList.add('hidden');
             document.getElementById('view-detail').classList.add('hidden');
             document.getElementById('view-seed-vault').classList.remove('hidden');
             setActiveNavTab('vault');
-            try { history.pushState({ view: 'vault', depth: 1 }, '', '#vault'); } catch (_) {}
             renderSeedVault();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (!fromPopState) {
+                try { history.pushState({ view: 'vault', depth: 1 }, '', '#vault'); } catch (_) {}
+            }
         }
 
-        function setVaultFilter(filterKey) { vaultActiveFilter = filterKey; renderSeedVault(); }
+        function setVaultFilter(f) { vaultActiveFilter = f; renderSeedVault(); }
 
         function renderSeedVault() {
-            const container = document.getElementById('seed-vault-container');
-            const totalPills = document.getElementById('vault-total-pills');
-            const filterPills = document.getElementById('vault-filter-pills');
-            const breederSelect = document.getElementById('vault-breeder-filter');
-            const searchInput = document.getElementById('vault-search-input');
-            const clearBtn = document.getElementById('btn-clear-vault');
-            if (!container) return;
+            updateVaultHeaderBadge();
+            const searchQuery = (document.getElementById('vault-search-input')?.value || '').trim().toLowerCase();
+            const breederFilterEl = document.getElementById('vault-breeder-filter');
+            const selectedBreeder = breederFilterEl ? breederFilterEl.value : 'all';
 
+            const breeders = Array.from(new Set(seedVault.map(s => (s.breeder || '').trim()).filter(Boolean))).sort();
+            if (breederFilterEl) {
+                const prevVal = selectedBreeder;
+                breederFilterEl.innerHTML = `<option value="all">All Breeders (${breeders.length})</option>` + breeders.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+                breederFilterEl.value = breeders.includes(prevVal) ? prevVal : 'all';
+            }
+
+            const totalSeedsCount = seedVault.reduce((sum, s) => sum + (parseInt(s.qty, 10) || 0), 0);
+            document.getElementById('vault-total-pills').innerHTML = `
+                <span class="bg-[#090a0f] border border-[#1e2336] px-2.5 py-1 rounded-lg text-slate-300 font-bold">${seedVault.length} strains</span>
+                <span class="bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-lg text-emerald-300 font-black">${totalSeedsCount} seeds</span>
+            `;
+
+            const clearBtn = document.getElementById('btn-clear-vault');
             if (clearBtn) clearBtn.classList.toggle('hidden', seedVault.length === 0);
 
-            const totalSeeds = seedVault.reduce((sum, s) => sum + (s.qty || 0), 0);
-            const inStockStrains = seedVault.filter(s => (s.qty || 0) > 0).length;
-            totalPills.innerHTML = `<span class="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-lg font-extrabold">${totalSeeds} Seeds</span><span class="bg-[#090a0f] text-slate-300 border border-[#1e2336] px-2.5 py-1 rounded-lg font-bold">${inStockStrains} Strains</span>`;
-
-            const breeders = [...new Set(seedVault.map(s => s.breeder).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-            const currentBreeder = breederSelect.value;
-            breederSelect.innerHTML = `<option value="all">All Breeders (${breeders.length})</option>` + breeders.map(b => `<option value="${escapeHtml(b)}" ${currentBreeder === b ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('');
-
-            const filterTabs = [
-                { key: 'all', label: `All (${seedVault.length})` },
-                { key: 'instock', label: `In Stock (${seedVault.filter(s => s.qty > 0).length})` },
-                { key: 'auto', label: `Autoflower (${seedVault.filter(s => s.type === 'Autoflower').length})` },
-                { key: 'photo', label: `Photoperiod (${seedVault.filter(s => s.type === 'Photoperiod').length})` },
-                { key: 'empty', label: `Out of Stock (${seedVault.filter(s => s.qty === 0).length})` }
+            const filterDefs = [
+                { key: 'all', label: 'All' }, { key: 'instock', label: 'In Stock' }, { key: 'auto', label: 'Autoflower' },
+                { key: 'photo', label: 'Photoperiod' }, { key: 'out', label: 'Out of Stock' }
             ];
-            filterPills.innerHTML = filterTabs.map(t => {
-                const cls = vaultActiveFilter === t.key
-                    ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40 font-bold'
-                    : 'bg-[#090a0f] text-slate-400 border-[#1e2336] hover:text-slate-200 font-semibold';
-                return `<button type="button" onclick="setVaultFilter('${t.key}')" class="border px-2.5 py-1 rounded-lg text-xs transition ${cls}">${t.label}</button>`;
+            document.getElementById('vault-filter-pills').innerHTML = filterDefs.map(f => {
+                const isActive = vaultActiveFilter === f.key;
+                const cls = isActive ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40 font-bold' : 'bg-[#090a0f] text-slate-400 border-[#1e2336] hover:text-slate-200';
+                return `<button type="button" onclick="setVaultFilter('${f.key}')" class="border px-2.5 py-1 rounded-lg text-xs transition ${cls}">${f.label}</button>`;
             }).join('');
 
-            const query = (searchInput.value || '').trim().toLowerCase();
-            const selectedBreeder = breederSelect.value;
             const filtered = seedVault.filter(s => {
-                if (selectedBreeder !== 'all' && s.breeder !== selectedBreeder) return false;
-                if (vaultActiveFilter === 'instock' && s.qty <= 0) return false;
-                if (vaultActiveFilter === 'empty' && s.qty > 0) return false;
+                const qty = parseInt(s.qty, 10) || 0;
+                if (vaultActiveFilter === 'instock' && qty <= 0) return false;
+                if (vaultActiveFilter === 'out' && qty > 0) return false;
                 if (vaultActiveFilter === 'auto' && s.type !== 'Autoflower') return false;
                 if (vaultActiveFilter === 'photo' && s.type !== 'Photoperiod') return false;
-                if (query && !`${s.strain} ${s.breeder} ${s.genetics} ${s.batch} ${s.notes}`.toLowerCase().includes(query)) return false;
+                if (breederFilterEl && breederFilterEl.value !== 'all' && (s.breeder || '').trim() !== breederFilterEl.value) return false;
+                if (searchQuery) {
+                    const hay = `${s.strain} ${s.breeder} ${s.genetics} ${s.batch} ${s.notes}`.toLowerCase();
+                    if (!hay.includes(searchQuery)) return false;
+                }
                 return true;
             });
 
+            const container = document.getElementById('seed-vault-container');
             if (filtered.length === 0) {
-                container.innerHTML = `<div class="uis-card rounded-2xl p-6 text-center space-y-2"><p class="text-slate-400 text-xs">${seedVault.length === 0 ? 'Your Seed Vault is empty.' : 'No seeds match your current filter.'}</p>${seedVault.length === 0 ? `<button type="button" onclick="openSeedModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition">+ Add First Seed</button>` : ''}</div>`;
+                container.innerHTML = `<div class="uis-card rounded-2xl p-8 text-center border-dashed border-[#1e2336] text-xs text-slate-500">${seedVault.length === 0 ? 'Your Seed Vault is empty. Tap "+ Add Seed" above to build your stash.' : 'No seeds match your current filter.'}</div>`;
                 return;
             }
 
-            container.innerHTML = filtered.map(seed => {
-                const outOfStock = seed.qty <= 0;
-                const qtyBadgeClass = outOfStock ? 'bg-red-500/15 text-red-400 border-red-500/30' : (seed.qty <= 2 ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30');
+            container.innerHTML = filtered.map(s => {
+                const qty = parseInt(s.qty, 10) || 0;
+                const qtyBadge = qty > 0 ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-red-500/15 text-red-400 border-red-500/30';
+                const pastGrows = plants.filter(p => p.strain && s.strain && p.strain.trim().toLowerCase() === s.strain.trim().toLowerCase());
+                const growCount = pastGrows.length;
+                const bestRosin = pastGrows.map(p => getRosinReturnPct(p)).filter(v => v > 0);
+                const maxRosin = bestRosin.length ? Math.max(...bestRosin).toFixed(1) : null;
+
                 return `
-                    <div class="uis-card rounded-2xl p-3.5 space-y-2.5 ${outOfStock ? 'opacity-65' : ''}">
-                        <div class="flex justify-between items-start gap-2.5">
+                    <div class="uis-card rounded-2xl p-4 shadow-lg space-y-2.5 border border-[#1e2336] hover:border-[#2a324d] transition">
+                        <div class="flex justify-between items-start gap-3">
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-1.5">
-                                    <h3 class="text-sm font-bold text-white leading-tight">${escapeHtml(seed.strain)}</h3>
-                                    <span class="bg-[#090a0f] text-slate-300 border border-[#1e2336] px-2 py-0.5 rounded-md text-xs font-semibold">${escapeHtml(seed.type)}</span>
-                                    ${seed.batch ? `<span class="bg-purple-500/15 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded-md text-xs font-bold">${escapeHtml(seed.batch)}</span>` : ''}
+                                    <h3 class="text-sm font-black text-white">${escapeHtml(s.strain)}</h3>
+                                    <span class="bg-[#090a0f] text-slate-300 border border-[#1e2336] px-2 py-0.5 rounded text-xs font-semibold">${escapeHtml(s.type || 'Autoflower')}</span>
+                                    ${growCount > 0 ? `<span class="bg-purple-500/15 text-purple-300 border border-purple-500/25 px-2 py-0.5 rounded text-xs font-bold">Grown ${growCount}x${maxRosin ? ` • Best ${maxRosin}%` : ''}</span>` : ''}
                                 </div>
-                                ${seed.breeder ? `<div class="text-xs text-emerald-300/90 font-semibold mt-0.5">${escapeHtml(seed.breeder)}</div>` : ''}
-                                ${seed.genetics ? `<div class="text-xs text-slate-400 mt-0.5 flex items-center gap-1">${svgIcon('dna')} <span>${escapeHtml(seed.genetics)}</span></div>` : ''}
+                                <div class="text-xs text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                                    ${s.breeder ? `<span class="text-emerald-300 font-semibold">${escapeHtml(s.breeder)}</span>` : ''}
+                                    ${s.breeder && s.genetics ? `<span>•</span>` : ''}
+                                    ${s.genetics ? `<span class="text-slate-300">${escapeHtml(s.genetics)}</span>` : ''}
+                                </div>
+                                ${(s.cycle || s.ratio || s.batch) ? `
+                                    <div class="flex flex-wrap gap-1.5 mt-1.5 text-xs">
+                                        ${s.cycle ? `<span class="bg-[#090a0f] border border-[#1e2336] px-2 py-0.5 rounded text-slate-300 inline-flex items-center gap-1">${svgIcon('clock')} ${escapeHtml(s.cycle)}d</span>` : ''}
+                                        ${s.ratio ? `<span class="bg-[#090a0f] border border-[#1e2336] px-2 py-0.5 rounded text-slate-300">${escapeHtml(s.ratio)}</span>` : ''}
+                                        ${s.batch ? `<span class="bg-[#090a0f] border border-[#1e2336] px-2 py-0.5 rounded text-slate-400 inline-flex items-center gap-1">${svgIcon('tag')} ${escapeHtml(s.batch)}</span>` : ''}
+                                    </div>
+                                ` : ''}
+                                ${s.notes ? `<p class="text-xs text-slate-400 mt-1.5 italic">"${escapeHtml(s.notes)}"</p>` : ''}
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <button type="button" onclick="adjustSeedQty('${seed.id}', -1)" class="w-7 h-7 rounded-lg bg-[#090a0f] hover:bg-[#181d2e] border border-[#1e2336] text-slate-300 font-bold text-xs flex items-center justify-center">−</button>
-                                <span class="border px-2.5 py-1 rounded-lg text-xs font-black min-w-[54px] text-center ${qtyBadgeClass}">${seed.qty} left</span>
-                                <button type="button" onclick="adjustSeedQty('${seed.id}', 1)" class="w-7 h-7 rounded-lg bg-[#090a0f] hover:bg-[#181d2e] border border-[#1e2336] text-slate-300 font-bold text-xs flex items-center justify-center">+</button>
+                            <div class="flex flex-col items-end gap-1.5 shrink-0">
+                                <span class="border px-2.5 py-1 rounded-xl text-xs font-black ${qtyBadge}">${qty} ${qty === 1 ? 'seed' : 'seeds'}</span>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="adjustSeedQty('${s.id}', -1)" class="w-6 h-6 rounded-lg bg-[#181d2e] hover:bg-[#22283d] text-slate-300 border border-[#1e2336] text-xs font-bold">−</button>
+                                    <button type="button" onclick="adjustSeedQty('${s.id}', 1)" class="w-6 h-6 rounded-lg bg-[#181d2e] hover:bg-[#22283d] text-emerald-300 border border-[#1e2336] text-xs font-bold">+</button>
+                                </div>
                             </div>
                         </div>
-                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#1e2336]/80">
-                            <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                                ${seed.cycle ? `<span class="inline-flex items-center gap-1">${svgIcon('clock')} ${escapeHtml(seed.cycle)} days</span>` : ''}
-                                ${seed.ratio ? `<span>• ${escapeHtml(seed.ratio)}</span>` : ''}
-                                ${seed.notes ? `<span class="text-slate-300 italic truncate max-w-[200px] inline-flex items-center gap-1">${svgIcon('comment')} ${escapeHtml(seed.notes)}</span>` : ''}
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#1e2336]">
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="openSeedModal('${s.id}')" class="text-xs text-slate-400 hover:text-emerald-300 font-semibold transition inline-flex items-center gap-1">${svgIcon('edit')} Edit</button>
+                                <button type="button" onclick="deleteSeedEntry('${s.id}')" class="text-xs text-slate-500 hover:text-red-400 font-semibold transition inline-flex items-center gap-1">${svgIcon('trash')} Remove</button>
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <button type="button" onclick="openSeedModal('${seed.id}')" class="bg-[#181d2e] hover:bg-[#22283d] text-slate-300 border border-[#1e2336] px-2.5 py-1 rounded-lg text-xs font-semibold transition">Edit</button>
-                                <button type="button" onclick="deleteSeedEntry('${seed.id}')" class="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/25 px-2 py-1 rounded-lg text-xs font-semibold transition">✕</button>
-                                ${!outOfStock ? `<button type="button" onclick="startGrowFromVault('${seed.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1 rounded-lg text-xs font-bold transition shadow-sm inline-flex items-center gap-1">${svgIcon('sprout')} <span>Pop Seed</span></button>` : ''}
-                            </div>
+                            <button type="button" onclick="popSeedFromVault('${s.id}')" ${qty <= 0 ? 'disabled' : ''} class="${qty > 0 ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-900/20' : 'bg-[#181d2e] text-slate-500 cursor-not-allowed'} px-3 py-1.5 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5">${svgIcon('sprout')} Pop Seed (Start Grow)</button>
                         </div>
                     </div>
                 `;
@@ -4742,33 +4687,29 @@
         }
 
         function adjustSeedQty(seedId, delta) {
-            const idx = seedVault.findIndex(s => s.id === seedId);
-            if (idx === -1) return;
-            seedVault[idx].qty = Math.max(0, (seedVault[idx].qty || 0) + delta);
-            saveSeedVaultToStorage(); renderSeedVault();
+            const seed = seedVault.find(s => s.id === seedId);
+            if (!seed) return;
+            seed.qty = Math.max(0, (parseInt(seed.qty, 10) || 0) + delta);
+            persistSeedVault(); renderSeedVault();
         }
 
         function openSeedModal(seedId = null) {
             editingSeedId = seedId;
             const titleEl = document.getElementById('seed-modal-title');
-            const btnEl = document.getElementById('btn-save-seed');
+            const saveBtn = document.getElementById('btn-save-seed');
             if (seedId) {
-                const seed = seedVault.find(s => s.id === seedId);
-                if (!seed) return;
-                titleEl.textContent = 'Edit Seed Inventory'; btnEl.textContent = 'Update Seed';
-                document.getElementById('seed-strain').value = seed.strain;
-                document.getElementById('seed-breeder').value = seed.breeder;
-                document.getElementById('seed-type').value = seed.type;
-                document.getElementById('seed-genetics').value = seed.genetics;
-                document.getElementById('seed-qty').value = seed.qty;
-                document.getElementById('seed-cycle').value = seed.cycle;
-                document.getElementById('seed-ratio').value = seed.ratio;
-                document.getElementById('seed-batch').value = seed.batch;
-                document.getElementById('seed-notes').value = seed.notes;
+                const s = seedVault.find(x => x.id === seedId);
+                if (!s) return;
+                titleEl.textContent = 'Edit Vault Seed'; saveBtn.textContent = 'Update Seed';
+                document.getElementById('seed-strain').value = s.strain || ''; document.getElementById('seed-breeder').value = s.breeder || '';
+                document.getElementById('seed-type').value = s.type || 'Autoflower'; document.getElementById('seed-genetics').value = s.genetics || '';
+                document.getElementById('seed-qty').value = s.qty !== undefined ? s.qty : 5; document.getElementById('seed-cycle').value = s.cycle || '';
+                document.getElementById('seed-ratio').value = s.ratio || ''; document.getElementById('seed-batch').value = s.batch || '';
+                document.getElementById('seed-notes').value = s.notes || '';
             } else {
-                titleEl.textContent = 'Add Seed to Vault'; btnEl.textContent = 'Save Seed';
+                titleEl.textContent = 'Add Seed to Vault'; saveBtn.textContent = 'Save Seed';
                 ['seed-strain', 'seed-breeder', 'seed-genetics', 'seed-cycle', 'seed-ratio', 'seed-batch', 'seed-notes'].forEach(id => { document.getElementById(id).value = ''; });
-                document.getElementById('seed-type').value = 'Autoflower'; document.getElementById('seed-qty').value = '5';
+                document.getElementById('seed-type').value = 'Autoflower'; document.getElementById('seed-qty').value = 5;
             }
             document.getElementById('seed-modal').classList.remove('hidden');
             pushModalHistory('seed-modal');
@@ -4779,40 +4720,70 @@
         function saveSeedEntry() {
             const strain = document.getElementById('seed-strain').value.trim();
             if (!strain) { showAppToast('Please enter a strain name.'); return; }
-            const entry = normalizeSeedEntry({
+            const entry = {
                 id: editingSeedId || ('sv-' + Date.now()), strain,
-                breeder: document.getElementById('seed-breeder').value, type: document.getElementById('seed-type').value,
-                genetics: document.getElementById('seed-genetics').value, qty: document.getElementById('seed-qty').value,
-                cycle: document.getElementById('seed-cycle').value, ratio: document.getElementById('seed-ratio').value,
-                batch: document.getElementById('seed-batch').value, notes: document.getElementById('seed-notes').value
-            });
-            if (editingSeedId) { const idx = seedVault.findIndex(s => s.id === editingSeedId); if (idx !== -1) seedVault[idx] = entry; }
+                breeder: document.getElementById('seed-breeder').value.trim(), type: document.getElementById('seed-type').value,
+                genetics: document.getElementById('seed-genetics').value.trim(), qty: Math.max(0, parseInt(document.getElementById('seed-qty').value, 10) || 0),
+                cycle: document.getElementById('seed-cycle').value.trim(), ratio: document.getElementById('seed-ratio').value.trim(),
+                batch: document.getElementById('seed-batch').value.trim(), notes: document.getElementById('seed-notes').value.trim()
+            };
+            if (editingSeedId) { const idx = seedVault.findIndex(x => x.id === editingSeedId); if (idx !== -1) seedVault[idx] = entry; }
             else seedVault.unshift(entry);
-            saveSeedVaultToStorage(); closeSeedModal(); renderSeedVault();
+            persistSeedVault(); closeSeedModal(); renderSeedVault();
         }
 
         async function deleteSeedEntry(seedId) {
             const seed = seedVault.find(s => s.id === seedId);
-            if (!(await showConfirmModal({ title: 'Remove Seed', message: `Remove "${seed ? seed.strain : 'this seed'}" from your Seed Vault?`, confirmText: 'Remove' }))) return;
-            seedVault = seedVault.filter(s => s.id !== seedId);
-            saveSeedVaultToStorage(); renderSeedVault();
+            if (!seed) return;
+            const ok = await showConfirmModal({
+                title: 'Remove Seed',
+                message: `Remove "${seed.strain}" from your Seed Vault?`,
+                confirmText: 'Remove'
+            });
+            if (ok) {
+                seedVault = seedVault.filter(s => s.id !== seedId);
+                persistSeedVault(); renderSeedVault();
+            }
         }
 
         async function clearEntireSeedVault() {
-            if (seedVault.length === 0) return;
-            if (!(await showConfirmModal({ title: 'Clear Seed Vault', message: `Clear all ${seedVault.length} strains from your Seed Vault?`, confirmText: 'Clear All' }))) return;
-            seedVault = []; saveSeedVaultToStorage(); renderSeedVault();
+            const ok = await showConfirmModal({
+                title: 'Clear Seed Vault',
+                message: 'Remove ALL seeds from your Seed Vault? This cannot be undone.',
+                confirmText: 'Clear All'
+            });
+            if (ok) {
+                seedVault = []; persistSeedVault(); renderSeedVault();
+            }
+        }
+
+        function popSeedFromVault(seedId) {
+            const seed = seedVault.find(s => s.id === seedId);
+            if (!seed || (parseInt(seed.qty, 10) || 0) <= 0) return;
+            seed.qty = Math.max(0, (parseInt(seed.qty, 10) || 0) - 1);
+            persistSeedVault(); updateVaultHeaderBadge();
+
+            const newPlant = normalizePlant({
+                id: String(Date.now()), strain: seed.strain, breeder: seed.breeder || '', genetics: seed.genetics || '',
+                type: seed.type === 'Regular' ? 'Photoperiod' : (seed.type || 'Autoflower'), date: getTodayStr(),
+                sproutedDate: null, lastWatered: null, harvestedDate: null, rating: 8.0,
+                metrics: [], curingLogs: [], pressLogs: [], hashLogs: [],
+                trichomes: { clear: 0, cloudy: 80, amber: 20 }, yieldData: { wet: '', dry: '', rosin: '' },
+                sensory: { flavors: [], loudness: 3, effects: [], notes: '' }, stages: {}
+            });
+            plants.unshift(newPlant); savePlantToDB(newPlant); markOnboardingComplete();
+            openDetail(newPlant.id); openNewPlantTagPrompt(newPlant.id);
         }
 
         function populateNewPlantVaultSelect() {
-            const select = document.getElementById('new-plant-vault-select');
+            const sel = document.getElementById('new-plant-vault-select');
             const box = document.getElementById('new-plant-vault-picker-box');
-            if (!select || !box) return;
-            const available = seedVault.filter(s => (s.qty || 0) > 0);
+            if (!sel || !box) return;
+            const available = seedVault.filter(s => (parseInt(s.qty, 10) || 0) > 0);
             if (available.length === 0) { box.classList.add('hidden'); return; }
             box.classList.remove('hidden');
-            select.innerHTML = `<option value="">-- Select from Seed Vault or enter manually --</option>` + available.map(s => `<option value="${s.id}">${escapeHtml(s.strain)} (${escapeHtml(s.breeder || 'Unknown')}) — ${s.qty} left</option>`).join('');
-            document.getElementById('selected-vault-seed-id').value = '';
+            sel.innerHTML = `<option value="">-- Select from Seed Vault or enter manually --</option>` +
+                available.map(s => `<option value="${s.id}">${escapeHtml(s.strain)}${s.breeder ? ` (${escapeHtml(s.breeder)})` : ''} — ${s.qty} left</option>`).join('');
         }
 
         function prefillPlantFromVault(seedId) {
@@ -4820,28 +4791,48 @@
             if (!seedId) return;
             const seed = seedVault.find(s => s.id === seedId);
             if (!seed) return;
-            document.getElementById('strain-input').value = seed.strain;
+            document.getElementById('strain-input').value = seed.strain || '';
             document.getElementById('breeder-input').value = seed.breeder || '';
             document.getElementById('genetics-input').value = seed.genetics || '';
-            if (seed.type === 'Photoperiod' || seed.type === 'Autoflower') document.getElementById('plant-type-input').value = seed.type;
+            document.getElementById('plant-type-input').value = seed.type === 'Regular' ? 'Photoperiod' : (seed.type || 'Autoflower');
         }
 
-        function startGrowFromVault(seedId) {
-            const seed = seedVault.find(s => s.id === seedId);
-            if (!seed) return;
-            goHome(); toggleNewPlantForm(true);
-            const select = document.getElementById('new-plant-vault-select');
-            if (select) { select.value = seed.id; prefillPlantFromVault(seed.id); }
-        }
-
-        /* --- Live Camera QR / Barcode Scanner --- */
+        /* --- Live Camera QR Scanner --- */
         function openQrScannerModal() {
+            const statusEl = document.getElementById('qr-scan-status');
+            statusEl.textContent = 'Starting camera...';
+            statusEl.className = 'bg-[#090a0f] border border-[#1e2336] rounded-xl p-3 text-xs text-slate-300 text-center';
             setActiveNavTab('scan');
             document.getElementById('qr-scanner-modal').classList.remove('hidden');
-            document.getElementById('qr-scan-status').textContent = 'Starting camera...';
-            document.getElementById('qr-scan-status').className = 'bg-[#090a0f] border border-[#1e2336] rounded-xl p-3 text-xs text-slate-300 text-center';
             pushModalHistory('qr-scanner-modal');
-            setTimeout(() => { startQrScanner(); }, 150);
+
+            if (typeof Html5Qrcode === 'undefined') {
+                statusEl.textContent = 'QR Scanner library could not load (check internet connection).';
+                statusEl.className = 'bg-red-500/10 border border-red-500/30 rounded-xl p-3 text-xs text-red-400 text-center';
+                return;
+            }
+            stopQrScanner();
+            try {
+                html5QrScannerInstance = new Html5Qrcode('qr-reader');
+                html5QrScannerInstance.start(
+                    { facingMode: 'environment' },
+                    { fps: 10, qrbox: { width: 220, height: 220 } },
+                    (decodedText) => { handleQrScanResult(decodedText); },
+                    () => {}
+                ).then(() => {
+                    statusEl.textContent = 'Camera active — aim at a plant label QR code.';
+                }).catch((err) => {
+                    statusEl.textContent = `Camera error: ${err?.message || 'Permission denied.'}`;
+                    statusEl.className = 'bg-red-500/10 border border-red-500/30 rounded-xl p-3 text-xs text-red-400 text-center';
+                });
+            } catch (e) { statusEl.textContent = 'Could not initialize camera scanner.'; }
+        }
+
+        function stopQrScanner() {
+            if (html5QrScannerInstance) {
+                const inst = html5QrScannerInstance; html5QrScannerInstance = null;
+                try { inst.stop().then(() => inst.clear()).catch(() => {}); } catch (_) {}
+            }
         }
 
         function closeQrScannerModal() {
@@ -4851,74 +4842,99 @@
             popModalHistoryIfActive('qr-scanner-modal');
         }
 
-        function stopQrScanner() {
-            if (html5QrScannerInstance) {
-                try { html5QrScannerInstance.stop().then(() => { html5QrScannerInstance.clear(); }).catch(() => {}); } catch (_) {}
-                html5QrScannerInstance = null;
+        function handleQrScanResult(text) {
+            const raw = String(text || '').trim();
+            if (!raw) return;
+            if (raw.includes('#plant=')) {
+                const pId = decodeURIComponent(raw.split('#plant=')[1].split('&')[0]);
+                const matched = plants.find(p => p.id === pId);
+                if (matched) {
+                    if (navigator.vibrate) navigator.vibrate(70);
+                    closeQrScannerModal(); openDetail(matched.id, true); return;
+                }
             }
+            const statusEl = document.getElementById('qr-scan-status');
+            statusEl.textContent = `Scanned: ${raw} (No matching plant found)`;
+            statusEl.className = 'bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-xs text-amber-300 text-center';
         }
 
-        function startQrScanner() {
-            if (typeof Html5Qrcode === 'undefined') { document.getElementById('qr-scan-status').textContent = 'Scanner library unavailable offline. Connect once to cache.'; return; }
-            stopQrScanner();
-            html5QrScannerInstance = new Html5Qrcode('qr-reader');
-            html5QrScannerInstance.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } }, (decodedText) => { handleScannedCode(decodedText); }, () => {})
-                .then(() => { const el = document.getElementById('qr-scan-status'); if (el) el.textContent = 'Camera active — point at a Plant Label QR'; })
-                .catch((err) => { const el = document.getElementById('qr-scan-status'); if (el) { el.textContent = `Camera permission required (${err?.message || 'Blocked'}).`; el.className = 'bg-red-500/10 border border-red-500/30 rounded-xl p-3 text-xs text-red-300 text-center'; } });
+        function exportData() {
+            const payload = { version: 3, plants, feedPresets, seedVault };
+            const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `trichome_tracker_backup_${getTodayStr()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            recordBackupTimestamp();
+            showAppToast('✓ Backup exported', 'success');
         }
 
-        function handleScannedCode(rawText) {
-            const text = String(rawText || '').trim();
-            if (!text) return;
-            if (navigator.vibrate) navigator.vibrate(80);
-            stopQrScanner();
-            if (text.includes('#plant=')) {
-                const targetId = decodeURIComponent(text.split('#plant=')[1].split('&')[0]);
-                const matchedPlant = plants.find(p => p.id === targetId);
-                if (matchedPlant) { closeQrScannerModal(); openDetail(matchedPlant.id, true); return; }
-                const el = document.getElementById('qr-scan-status');
-                el.textContent = `Plant ID "${targetId}" was not found in this device's database.`;
-                el.className = 'bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-xs text-amber-300 text-center';
-                return;
-            }
-            const el = document.getElementById('qr-scan-status');
-            el.textContent = `Scanned code "${text}" is not a Trichome Tracker plant QR.`;
-            el.className = 'bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-xs text-amber-300 text-center';
+        function importData(e) {
+            const file = e.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    const parsed = JSON.parse(event.target.result);
+                    const importedArray = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.plants) ? parsed.plants : null);
+                    if (!importedArray) { showAppToast('Invalid backup file format.'); return; }
+                    const importedPresets = !Array.isArray(parsed) && Array.isArray(parsed.feedPresets) ? parsed.feedPresets : null;
+                    const importedVault = !Array.isArray(parsed) && Array.isArray(parsed.seedVault) ? parsed.seedVault : null;
+
+                    showConfirmModal({
+                        title: 'Restore Backup',
+                        message: `Restore ${importedArray.length} plants${importedVault ? `, ${importedVault.length} vault seeds` : ''}${importedPresets ? `, and ${importedPresets.length} presets` : ''} from backup?`,
+                        confirmText: 'Restore',
+                        confirmColor: 'bg-emerald-600 hover:bg-emerald-500'
+                    }).then(ok => {
+                        if (!ok) return;
+                        plants = importedArray.map(normalizePlant).sort((a, b) => Number(b.id) - Number(a.id));
+                        if (importedPresets) { feedPresets = importedPresets; persistFeedPresets(); }
+                        if (importedVault) { seedVault = importedVault; persistSeedVault(); }
+                        if (db) {
+                            const tx = db.transaction(['plants'], 'readwrite');
+                            const store = tx.objectStore('plants');
+                            store.clear();
+                            plants.forEach(p => store.put(p));
+                            watchTx(tx, () => {
+                                recordBackupTimestamp();
+                                markOnboardingComplete();
+                                document.getElementById('onboarding-modal').classList.add('hidden');
+                                goHome();
+                                showDashboardToast(`✓ Restored ${plants.length} ${plants.length === 1 ? 'plant' : 'plants'}`);
+                            });
+                        } else {
+                            recordBackupTimestamp();
+                            markOnboardingComplete();
+                            document.getElementById('onboarding-modal').classList.add('hidden');
+                            goHome();
+                        }
+                    });
+                } catch (_) { showAppToast('Could not read the backup file.'); }
+            };
+            reader.readAsText(file); e.target.value = '';
         }
 
+        function escapeHtml(text) {
+            if (!text) return '';
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
+        }
+
+        // Keyboard support for Lightbox navigation
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                const openId = getOpenModalId();
-                if (openId === 'confirm-modal') return resolveConfirmModal(false);
-                if (openId === 'seed-modal') return closeSeedModal();
-                if (openId === 'qr-scanner-modal') return closeQrScannerModal();
-                if (openId === 'strain-card-modal') return closeStrainCardModal();
-                if (openId === 'lightbox-modal') return closeLightbox();
-                if (openId === 'compare-modal') return closeCompareModal();
-                if (openId === 'hash-modal') return closeHashModal();
-                if (openId === 'press-modal') return closePressModal();
-                if (openId === 'batch-metrics-modal') return closeBatchMetricsModal();
-                if (openId === 'tag-label-modal') return closeTagLabelModal();
-                if (openId === 'new-plant-tag-prompt-modal') return handleNewPlantTagChoice('skip');
-                if (openId === 'settings-modal') return closeSettingsModal();
-                if (openId === 'metrics-modal') return closeMetricsModal();
-                if (openId === 'curing-modal') return closeCuringModal();
-                if (openId === 'edit-modal') return closeEditModal();
-                if (openId === 'source-modal') return closeSourceModal();
-                if (openId === 'feedback-modal') return closeFeedbackModal();
-            } else if (!document.getElementById('lightbox-modal').classList.contains('hidden')) {
-                if (e.key === 'ArrowLeft') stepLightbox(-1);
-                if (e.key === 'ArrowRight') stepLightbox(1);
-            }
+            const lb = document.getElementById('lightbox-modal');
+            if (!lb || lb.classList.contains('hidden')) return;
+            if (e.key === 'ArrowRight') stepLightbox(1);
+            else if (e.key === 'ArrowLeft') stepLightbox(-1);
+            else if (e.key === 'Escape') closeLightbox();
         });
 
         setDefaultDate();
-        initDB().then(() => {
-            if (window.location.hash === '#vault') openSeedVaultView();
-            else if (!handleDeepLinkFromHash()) {
-                try { history.replaceState({ view: 'dashboard', depth: 0 }, '', window.location.pathname + window.location.search); } catch (_) {}
-            }
-        });
+        initDB();
     </script>
 </body>
 </html>
